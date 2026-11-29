@@ -39,6 +39,7 @@ export type AgentEvent =
       data: { threadId: string; turnId: string; model?: ModelChoice };
     }
   | { type: "message"; data: { text: string; threadId?: string } }
+  | { type: "diagnostic"; data: { code: "context_mode_unavailable" } }
   | { type: "tool"; data: { method: string; [key: string]: unknown } }
   | {
       type: "approval";
