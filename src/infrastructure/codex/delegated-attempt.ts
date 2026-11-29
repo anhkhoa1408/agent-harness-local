@@ -276,6 +276,18 @@ export class DelegatedStageAttempt {
       };
       this.finished = true;
       this.disposeListeners();
+      if (
+        turn.items.some(
+          (i: { type: string; phase?: string; text?: string }) =>
+            i.type === "agentMessage" &&
+            i.phase === "commentary" &&
+            i.text?.includes("context_mode_unavailable"),
+        )
+      )
+        this.onEvent({
+          type: "diagnostic",
+          data: { code: "context_mode_unavailable" },
+        });
       this.onEvent({ type: "completed", data: run });
       this.resolveRun(run);
     } catch (error) {

@@ -338,12 +338,17 @@ function fixture(
 test("fallback diagnostics in child commentary do not replace the stage JSON result", async () => {
   const f = fixture({ childCommentary: "context_mode_unavailable" });
   try {
+    const events: import("../../src/infrastructure/codex/types").AgentEvent[] =
+      [];
     const run = await f.client.runDelegatedStage(
       f.agentInput,
-      () => {},
+      (e) => events.push(e),
       new AbortController().signal,
     );
     expect(run.result).toEqual({ ok: true });
+    expect(events.filter((e) => e.type === "diagnostic")).toEqual([
+      { type: "diagnostic", data: { code: "context_mode_unavailable" } },
+    ]);
   } finally {
     await f.client.close();
   }

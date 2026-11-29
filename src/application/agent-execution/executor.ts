@@ -156,6 +156,12 @@ export class StageAgentExecutor {
               attemptId,
               ...event.data,
             });
+          } else if (event.type === "diagnostic") {
+            store.events.add(task.id, "context_mode.unavailable", {
+              stage: runtimeStage,
+              attemptId,
+              code: event.data.code,
+            });
           } else if (event.type === "started") {
             runtime({
               threadId: event.data.threadId,
