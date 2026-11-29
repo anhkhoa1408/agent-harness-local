@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { aiStages } from "../../src/domain/contracts";
 import { composeInstructions } from "../../src/application/agent-execution";
-import { contentHash } from "../../src/infrastructure/context/rules";
+import { contentHash } from "../../src/infrastructure/utils/content-hash";
 import {
   resolveBundle,
   snapshotBundle,
