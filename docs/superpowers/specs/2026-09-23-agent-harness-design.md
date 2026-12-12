@@ -5,6 +5,8 @@ Trạng thái: thiết kế đã duyệt ngày 2026-09-23; bổ sung theo yêu c
 
 Bổ sung đã duyệt ngày 2026-10-05: [một agent cha và các subagent theo stage](2026-10-05-parent-subagents-design.md) thay cơ chế phiên AI độc lập. Mỗi task có một parent thread (`gpt-6-luna/medium`); mỗi attempt AI tạo một con native mới (`fork_turns="none"`). Reviewer là con riêng với quyền chỉ đọc. Worker quản lý các điều kiện chuyển bước, quyền thực thi, test verdict và delivery. Với các bước tạo phiên reviewer, worker cấp stage cho cha để spawn đúng một con reviewer; skill của con không tự điều phối thêm. Phạm vi đã kiểm chứng được ghi trong [bằng chứng và giới hạn runtime](../../verification/2026-10-05-parent-subagents.md).
 
+Bổ sung đã duyệt ngày 2026-12-12: [effort router và đa provider](2026-12-12-provider-router-design.md). Claude chạy các stage viết plan và code, Codex chạy review, resolve conflict và đọc ảnh UI. Router chọn model và effort, thay effort cố định và phần chọn model trong Settings. Bỏ trang Settings. Fallback provider một lần lúc bắt đầu run. Khi mâu thuẫn, bản bổ sung này được ưu tiên.
+
 ## 1. Mục tiêu và phạm vi
 
 Agent Harness nhận task trên repo có sẵn, làm rõ requirement và trình plan để duyệt. Sau approval, Harness tự viết code, viết test, review, sửa lỗi và bàn giao PR. Mục tiêu là giảm thời gian người dùng phải can thiệp mà vẫn đáp ứng tiêu chí nghiệm thu.
