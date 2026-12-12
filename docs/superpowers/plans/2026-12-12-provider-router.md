@@ -481,42 +481,51 @@ Add to `TaskReason`:
   - `class ClaudeCliClient { constructor(binary: string, spawnProcess = spawn); checkAvailability(signal?: AbortSignal): Promise<Availability>; runDirectTurn(input: DirectTurnInput, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentRun> }`
   - `AgentRun.threadId` = Claude session id; `turnId` = session id; `child` is undefined.
 
-Arguments built by `runDirectTurn` (adjust names to Task 0 results):
+Arguments built by `runDirectTurn` (verified against claude 2.1.319 in `docs/verification/2026-12-12-claude-cli.md`):
 
 ```ts
 const args = [
-  ClaudeCliFlag.PRINT,
+  ClaudeCliFlag.PRINT, // "-p"
   input.prompt,
-  ClaudeCliFlag.OUTPUT_FORMAT,
+  ClaudeCliFlag.OUTPUT_FORMAT, // "--output-format"
   "stream-json",
-  ClaudeCliFlag.VERBOSE,
-  ClaudeCliFlag.MODEL,
-  input.model.model,
-  ClaudeCliFlag.EFFORT,
+  ClaudeCliFlag.VERBOSE, // "--verbose", required with stream-json in print mode
+  ClaudeCliFlag.MODEL, // "--model"
+  input.model.model, // alias "opus" | "sonnet" or full name
+  ClaudeCliFlag.EFFORT, // "--effort": low | medium | high | xhigh | max (unknown values only warn, validate in the router)
   input.model.effort,
-  ClaudeCliFlag.APPEND_SYSTEM_PROMPT,
+  ClaudeCliFlag.APPEND_SYSTEM_PROMPT, // "--append-system-prompt"
   input.instructions,
-  ClaudeCliFlag.JSON_SCHEMA,
+  ClaudeCliFlag.JSON_SCHEMA, // "--json-schema", inline JSON string
   JSON.stringify(input.outputSchema),
-  ClaudeCliFlag.PERMISSION_MODE,
-  input.write ? "acceptEdits" : "plan",
-  ClaudeCliFlag.ALLOWED_TOOLS,
+  ClaudeCliFlag.PERMISSION_MODE, // "--permission-mode"
+  input.write ? "acceptEdits" : "plan", // valid: acceptEdits, auto, bypassPermissions, manual, dontAsk, plan
+  ClaudeCliFlag.ALLOWED_TOOLS, // "--allowedTools", variadic: keep it LAST so it cannot swallow other args
   (input.write ? ClaudeCliFlag.WRITE_TOOLS : ClaudeCliFlag.READ_TOOLS).join(
     ",",
   ),
 ];
 ```
 
+Notes from Task 0:
+
+- Do NOT pass `--max-turns` (not in `--help`; a structured-output run needs about 4 turns and exits 1 with `subtype: "error_max_turns"` when the limit is hit). Use `--max-budget-usd` if a cap is needed.
+- Structured output arrives in the final `result` line as `structured_output` (object); `result` is the same JSON as a string. The synthetic `StructuredOutput` tool_use/tool_result lines must not be emitted as tool events.
+- Exit code is 0 when `result.is_error === false`, 1 otherwise. `subtype` stays `"success"` on API/auth errors, so check `is_error`.
+- `READ_TOOLS = ["Read", "Glob", "Grep"]` (verified in `plan` mode); `WRITE_TOOLS` additionally includes `Edit`, `Write`, `Bash` as needed.
+
 Process is spawned with `cwd: input.cwd`, `signal` forwarded, stdin closed. Do not pass environment variables containing tokens; inherit `HOME` only so the CLI finds its own login.
+
+Availability: run `claude auth status` (JSON on stdout, exit 0 logged in, exit 1 logged out). Parse stdout: `loggedIn: false` → `unauthenticated`.
 
 Error mapping (`ClaudeErrorCode`):
 
 - spawn `ENOENT` → availability `not_installed`.
-- logged-out stderr/exit code recorded in Task 0 → `unauthenticated`; during a run throw `Error("provider_unavailable: claude unauthenticated")`.
-- model rejected → throw `Error("model_unavailable: <model>")`.
-- final `result` with `is_error` or invalid structured output → throw `Error("claude_output_invalid")`.
+- logged out: `claude auth status` → `{"loggedIn":false,...}` exit 1; during a run the `assistant` line has `error: "authentication_failed"` and the `result` line has `is_error: true`, `result: "Not logged in · Please run /login"`, `terminal_reason: "api_error"`, process exit 1, stderr empty → `unauthenticated`; during a run throw `Error("provider_unavailable: claude unauthenticated")`.
+- model rejected: `result.is_error` with `api_error_status: 404` and text `There's an issue with the selected model (<model>)...` (stderr `[claude-code:unrecognized_model]`), or `api_error_status: 429` with text `... requires usage credits` → throw `Error("model_unavailable: <model>")`.
+- final `result` with other `is_error`, missing `structured_output`, or invalid structured output → throw `Error("claude_output_invalid")`.
 
-- [ ] **Step 1: Write fake binary** `tests/support/fake-claude.mjs`. It reads `FAKE_CLAUDE_MODE` (`ok`, `logged_out`, `bad_model`, `bad_output`) and prints the stream-json lines recorded in Task 0 (init with `session_id: "session-1"`, one assistant text, final `result` with `structured_output: { summary: "done" }`, `usage`). It also writes the received argv as JSON to `FAKE_CLAUDE_ARGS_PATH`.
+- [ ] **Step 1: Write fake binary** `tests/support/fake-claude.mjs`. It reads `FAKE_CLAUDE_MODE` (`ok`, `logged_out`, `bad_model`, `bad_output`) and prints the stream-json lines recorded in Task 0 (`system/init` with `session_id: "session-1"`, one `assistant` text content block, final `result` with `is_error: false`, `structured_output: { summary: "done" }`, `usage`). `logged_out` prints the auth-failure lines and exits 1; `auth status` mode prints `{"loggedIn":false}` and exits 1. It also writes the received argv as JSON to `FAKE_CLAUDE_ARGS_PATH`.
 - [ ] **Step 2: Write failing tests** in `tests/integration/claude-cli.test.ts`:
   - `ok` mode: `runDirectTurn` returns `{ threadId: "session-1", result: { summary: "done" } }` and emits `started`, `message`, `completed` events in order.
   - argv contains `--model opus`, the effort, `--json-schema` with the schema, and `acceptEdits` only when `write: true`.
