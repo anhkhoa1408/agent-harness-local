@@ -1,16 +1,14 @@
 import { StoryService } from "../support/services";
 
-import { gitText as readStoryGit } from "../../src/infrastructure/repositories/inspect";
+import { gitText as readStoryGit } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree as fingerprintStoryWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { test, expect } from "vitest";
 import { openStore } from "../../src/infrastructure/persistence/store";
 import { taskFixture } from "../support/task-fixture";
 import { storiesPlan } from "../support/story-fixture";
 import { createTempRepo } from "../support/temp-repo";
-import {
-  inspectRepository,
-  gitText,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { StorySelectionSchema } from "../../src/infrastructure/validation/contracts";
 const selection = (
   mode: "shared_pr" | "separate_pr" = "shared_pr",

@@ -12,7 +12,7 @@ import type { Task, Plan } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
 type Image = ScreenshotEvidence["actual"];
 
-import { gitText } from "../repositories/inspect";
+import { gitText } from "../repositories/git";
 
 export async function clearScreenshots(
   root: string,

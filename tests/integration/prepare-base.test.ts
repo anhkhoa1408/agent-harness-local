@@ -4,10 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createTempRepo } from "../support/temp-repo";
 import { taskFixture } from "../support/task-fixture";
-import {
-  gitText,
-  inspectRepository,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { prepareWorktree } from "../../src/infrastructure/repositories/worktree";
 import { synchronizeBase } from "../../src/infrastructure/repositories/prepare-base";
 

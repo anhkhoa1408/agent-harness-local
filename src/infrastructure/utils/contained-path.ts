@@ -1,3 +1,4 @@
+import { isMissingFile } from "./missing-file";
 import { realpath } from "node:fs/promises";
 import { resolve, relative, dirname, isAbsolute } from "node:path";
 import { FilesystemErrorCode } from "./constants/filesystem-error-code";
@@ -13,7 +14,7 @@ export async function contained(root: string, path: string): Promise<string> {
       existing = await realpath(existing);
       break;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!isMissingFile(error)) throw error;
       const parent = dirname(existing);
       if (parent === existing) throw error;
       suffix.unshift(existing.slice(parent.length + 1));

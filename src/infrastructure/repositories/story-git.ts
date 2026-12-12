@@ -1,5 +1,5 @@
 import type { StoryRepositoryPort } from "../../application/ports";
-import { gitText } from "./inspect";
+import { gitText } from "./git";
 import { fingerprintWorktree } from "./fingerprint";
 
 // Command arguments are owned by this adapter, never by use cases.

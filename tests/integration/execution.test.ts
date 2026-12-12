@@ -14,7 +14,7 @@ import { taskFixture, planFixture } from "../support/task-fixture";
 import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
 import { prepareWorktree } from "../../src/infrastructure/repositories/worktree";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 test("fingerprint survives staging and committing a deletion or rename", async () => {
   const f = await createTempRepo({ "old.js": "original", "gone.js": "delete" });
 

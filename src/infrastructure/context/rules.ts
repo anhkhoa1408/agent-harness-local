@@ -1,3 +1,4 @@
+import { isMissingFile } from "../utils/missing-file";
 import { contentHash } from "../utils/content-hash";
 import { contained } from "../utils/contained-path";
 import { realpath, readFile, stat } from "node:fs/promises";
@@ -48,7 +49,7 @@ export async function repoRules(
         files.push(await contextFile(`repo:${relative(base, path)}`, path));
         break;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        if (!isMissingFile(error)) throw error;
       }
     }
   }

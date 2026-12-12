@@ -1,7 +1,8 @@
+import { isMissingFile } from "../utils/missing-file";
 import { lstat, readFile, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { gitText } from "./inspect";
+import { gitText, splitNullSeparated } from "./git";
 
 export async function fingerprintWorktree(
   path: string,
@@ -9,20 +10,13 @@ export async function fingerprintWorktree(
   sourceCommit?: string,
 ): Promise<string> {
   const base = sourceCommit ?? (await gitText(path, ["rev-parse", "HEAD"]));
-  const original = (
-    await gitText(path, ["ls-tree", "-r", "--name-only", "-z", base])
-  )
-    .split("\0")
-    .filter(Boolean);
-  const tracked = (await gitText(path, ["ls-files", "-z"]))
-    .split("\0")
-    .filter(Boolean);
-  const untracked = (
-    await gitText(path, ["ls-files", "--others", "--exclude-standard", "-z"])
-  )
-    .split("\0")
-    .filter(Boolean)
-    .filter((p) => !excluded.includes(p));
+  const original = splitNullSeparated(
+    await gitText(path, ["ls-tree", "-r", "--name-only", "-z", base]),
+  );
+  const tracked = splitNullSeparated(await gitText(path, ["ls-files", "-z"]));
+  const untracked = splitNullSeparated(
+    await gitText(path, ["ls-files", "--others", "--exclude-standard", "-z"]),
+  ).filter((p) => !excluded.includes(p));
   const hash = createHash("sha256");
   hash.update(base);
 
@@ -38,7 +32,7 @@ export async function fingerprintWorktree(
       else if (info.isFile()) hash.update(await readFile(join(path, file)));
       else hash.update("directory");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!isMissingFile(error)) throw error;
       hash.update("deleted");
     }
   }

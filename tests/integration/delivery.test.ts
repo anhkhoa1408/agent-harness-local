@@ -11,10 +11,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createTempRepo } from "../support/temp-repo";
 import { taskFixture, planFixture } from "../support/task-fixture";
-import {
-  inspectRepository,
-  gitText,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { prepareWorktree } from "../../src/infrastructure/repositories/worktree";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { openStore } from "../../src/infrastructure/persistence/store";

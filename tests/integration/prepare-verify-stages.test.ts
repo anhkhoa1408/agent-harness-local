@@ -9,10 +9,8 @@ import { openStore } from "../../src/infrastructure/persistence/store";
 import { createHandlers } from "../../src/bootstrap/stages";
 import { failureEvidence } from "../../src/infrastructure/execution/failure-evidence";
 import type { CheckResult } from "../../src/domain/evidence";
-import {
-  gitText,
-  inspectRepository,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import type {
   AgentClient,
   AgentInput,

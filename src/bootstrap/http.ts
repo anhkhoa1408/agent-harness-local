@@ -9,7 +9,7 @@ import { sessionCrypto } from "../infrastructure/system/session-crypto";
 import { artifactReader } from "../infrastructure/system/artifacts";
 import { systemRuntime } from "../infrastructure/runtime/system";
 import { validation } from "../infrastructure/validation/gateway";
-import { gitText } from "../infrastructure/repositories/inspect";
+import { gitText } from "../infrastructure/repositories/git";
 import { createServices } from "./services";
 import { createHttpHandler as handler } from "../presentation/http/http";
 import { getCodexLogin } from "../infrastructure/codex/login";

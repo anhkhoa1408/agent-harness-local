@@ -6,7 +6,7 @@ import { openStore } from "../../src/infrastructure/persistence/store";
 import { createRepositories } from "../../src/infrastructure/persistence/repositories";
 import { systemRuntime } from "../../src/infrastructure/runtime/system";
 import { validation } from "../../src/infrastructure/validation/gateway";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { PlanService, StoryService } from "../support/services";
 import { taskFixture } from "../support/task-fixture";

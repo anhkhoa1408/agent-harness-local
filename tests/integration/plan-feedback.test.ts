@@ -1,6 +1,6 @@
 import { StoryService } from "../support/services";
 import { PlanService } from "../support/services";
-import { gitText as readStoryGit } from "../../src/infrastructure/repositories/inspect";
+import { gitText as readStoryGit } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree as fingerprintStoryWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { test, expect } from "vitest";
 import { openStore } from "../../src/infrastructure/persistence/store";

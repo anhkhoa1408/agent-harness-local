@@ -1,10 +1,11 @@
+import { isMissingFile } from "../utils/missing-file";
 import { contained } from "../utils/contained-path";
 import { RepositoriesErrorCode } from "./constants/repositories-error-code";
 import { readFile, writeFile, mkdir, lstat, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import type { Repository, Task } from "../../domain/contracts";
-import { gitText } from "./inspect";
+import { gitText, splitNullSeparated } from "./git";
 
 import { fingerprintWorktree } from "./fingerprint";
 
@@ -21,17 +22,15 @@ type Sync = {
 
 async function untouched(path: string, conflicts: string[]) {
   const files = new Set(
-    (
+    splitNullSeparated(
       await gitText(path, [
         "ls-files",
         "--cached",
         "--others",
         "--exclude-standard",
         "-z",
-      ])
-    )
-      .split("\0")
-      .filter(Boolean),
+      ]),
+    ),
   );
   const hash = createHash("sha256");
 
@@ -46,7 +45,7 @@ async function untouched(path: string, conflicts: string[]) {
         info.isSymbolicLink() ? await readlink(full) : await readFile(full),
       );
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!isMissingFile(error)) throw error;
       hash.update("deleted");
     }
   }
@@ -74,7 +73,7 @@ export async function synchronizeBase(
   try {
     state = JSON.parse(await readFile(statePath, "utf8"));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!isMissingFile(error)) throw error;
   }
 
   const save = () =>
@@ -160,11 +159,9 @@ export async function synchronizeBase(
   if (mergeHead) {
     if (mergeHead !== state.baseCommit)
       throw new Error(RepositoriesErrorCode.PREPARE_MERGE_COLLISION);
-    state.conflicts ??= (
-      await gitText(path, ["diff", "--name-only", "--diff-filter=U", "-z"])
-    )
-      .split("\0")
-      .filter(Boolean);
+    state.conflicts ??= splitNullSeparated(
+      await gitText(path, ["diff", "--name-only", "--diff-filter=U", "-z"]),
+    );
     state.untouchedHash ??= await untouched(path, state.conflicts);
     state.index ??= await gitText(path, ["ls-files", "--stage", "-z"]);
     await save();
@@ -200,7 +197,7 @@ export async function synchronizeBase(
           if (/^(?:<{7}|={7}|>{7})(?: |$)/m.test(text))
             throw new Error(RepositoriesErrorCode.CONFLICT_MARKERS_REMAINING);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+          if (!isMissingFile(error)) throw error;
         }
       }
 
@@ -213,10 +210,9 @@ export async function synchronizeBase(
     }
 
     if (
-      (await gitText(path, ["diff", "--name-only", "-z"]))
-        .split("\0")
-        .filter(Boolean)
-        .some((f) => !state!.conflicts!.includes(f))
+      splitNullSeparated(
+        await gitText(path, ["diff", "--name-only", "-z"]),
+      ).some((f) => !state!.conflicts!.includes(f))
     )
       throw new Error(RepositoriesErrorCode.CONFLICT_SCOPE_CHANGED);
     signal.throwIfAborted();

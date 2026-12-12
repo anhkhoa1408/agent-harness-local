@@ -1,8 +1,9 @@
+import { isMissingFile } from "../utils/missing-file";
 import { RepositoriesErrorCode } from "./constants/repositories-error-code";
 import { mkdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository, Task } from "../../domain/contracts";
-import { gitText } from "./inspect";
+import { gitText } from "./git";
 
 export async function prepareWorktree(
   repo: Repository,
@@ -37,7 +38,7 @@ export async function prepareWorktree(
       task.sourceCommit,
     ]);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!isMissingFile(error)) throw error;
     const existing = await gitText(repo.root, [
       "worktree",
       "list",

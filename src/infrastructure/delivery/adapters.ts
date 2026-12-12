@@ -3,7 +3,7 @@ import { mkdir, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { DeliveryDependencies } from "../../application/delivery";
-import { gitText } from "../repositories/inspect";
+import { gitText } from "../repositories/git";
 import { fingerprintWorktree } from "../repositories/fingerprint";
 
 import { verifyImageEvidence } from "../execution/ui-verification";

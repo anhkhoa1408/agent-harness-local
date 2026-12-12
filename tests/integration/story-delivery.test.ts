@@ -1,6 +1,6 @@
 import { StoryService } from "../support/services";
 
-import { gitText as readStoryGit } from "../../src/infrastructure/repositories/inspect";
+import { gitText as readStoryGit } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree as fingerprintStoryWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { test, expect } from "vitest";
 import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
@@ -13,10 +13,8 @@ import { storiesPlan } from "../support/story-fixture";
 import { createStoryCheckpoint } from "../../src/bootstrap/delivery";
 import { createDelivery } from "../../src/bootstrap/delivery";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
-import {
-  gitText,
-  inspectRepository,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { createHandlers } from "../../src/bootstrap/stages";
 import { StorySelectionSchema } from "../../src/infrastructure/validation/contracts";
 import { aiStages } from "../../src/domain/contracts";

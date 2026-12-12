@@ -18,7 +18,7 @@ export class StoryService extends Stories {
   constructor(
     store: Store,
     repository: {
-      readGit: typeof import("../../src/infrastructure/repositories/inspect").gitText;
+      readGit: typeof import("../../src/infrastructure/repositories/git").gitText;
       fingerprintWorktree: StoryRepositoryPort["fingerprintWorktree"];
     },
   ) {
@@ -34,7 +34,7 @@ export class TaskService extends Tasks {
   constructor(
     store: Store,
     repository: {
-      readGit: typeof import("../../src/infrastructure/repositories/inspect").gitText;
+      readGit: typeof import("../../src/infrastructure/repositories/git").gitText;
     },
     catalog: () => Promise<ModelInfo[]>,
   ) {

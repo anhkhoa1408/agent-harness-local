@@ -7,10 +7,8 @@ import { createHttpHandler } from "../../src/bootstrap/http";
 import { bootstrapSession } from "../../src/bootstrap/session";
 import { taskFixture } from "../support/task-fixture";
 import { TaskService } from "../support/services";
-import {
-  inspectRepository,
-  gitText,
-} from "../../src/infrastructure/repositories/inspect";
+import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { createTempRepo } from "../support/temp-repo";
 import { runWorker } from "../../src/bootstrap/worker";
 import { stages } from "../../src/domain/contracts";

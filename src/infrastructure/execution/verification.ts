@@ -11,7 +11,7 @@ import {
   collectScreenshots,
   verifyImageEvidence,
 } from "./ui-verification";
-import { gitText } from "../repositories/inspect";
+import { gitText } from "../repositories/git";
 import { fingerprintWorktree } from "../repositories/fingerprint";
 
 import type { VerificationPort } from "../../application/verification";

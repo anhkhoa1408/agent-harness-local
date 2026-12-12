@@ -12,10 +12,8 @@ import { verificationIO } from "../infrastructure/execution/verification";
 import { deliveryIO } from "../infrastructure/delivery/adapters";
 import { prepareWorktree } from "../infrastructure/repositories/worktree";
 import { synchronizeBase } from "../infrastructure/repositories/prepare-base";
-import {
-  sourceDocuments,
-  gitText,
-} from "../infrastructure/repositories/inspect";
+import { sourceDocuments } from "../infrastructure/repositories/inspect";
+import { gitText } from "../infrastructure/repositories/git";
 import { fingerprintWorktree } from "../infrastructure/repositories/fingerprint";
 import { createServices } from "./services";
 

@@ -16,21 +16,7 @@ import { randomUUID } from "node:crypto";
 import { type Repository } from "../../domain/contracts";
 const exec = promisify(execFile);
 import { RepositoryRegistrationError } from "../../application/repositories";
-
-export async function gitText(
-  root: string,
-  args: string[],
-  signal?: AbortSignal,
-): Promise<string> {
-  return (
-    await exec("git", ["-C", root, ...args], {
-      maxBuffer: RepositoryLimits.GIT_MAX_BUFFER_BYTES,
-      signal,
-      timeout: RepositoryLimits.GIT_COMMAND_TIMEOUT_MS,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-    })
-  ).stdout.trim();
-}
+import { gitText, splitNullSeparated } from "./git";
 
 export async function inspectRepository(
   path: string,
@@ -95,11 +81,9 @@ export async function inspectRepository(
 export async function sourceDocuments(
   repo: Repository,
 ): Promise<{ path: string; content: string }[]> {
-  const paths = (
-    await gitText(repo.root, ["ls-tree", "-r", "--name-only", "-z", repo.head])
-  )
-    .split("\0")
-    .filter(Boolean);
+  const paths = splitNullSeparated(
+    await gitText(repo.root, ["ls-tree", "-r", "--name-only", "-z", repo.head]),
+  );
   const docs: { path: string; content: string }[] = [];
   let total = 0;
 
