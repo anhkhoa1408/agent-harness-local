@@ -1,6 +1,7 @@
+import { StoryMode } from "../../domain/constants/story-mode";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { TaskReason } from "../../domain/constants/task-reason";
-import { planKey } from "../../domain/utils/record-key";
+import { planKey, profileKey, storyKey } from "../../domain/utils/record-key";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { ApplicationErrorCode, EventType } from "../constants/index";
 import { ValidationLimits } from "../../domain/constants/validation-limits";
@@ -10,7 +11,6 @@ import type { RuntimePort } from "../runtime";
 
 import { type Task, type StoryRun } from "../../domain/contracts";
 import { selectedStories, projectStoryPlan } from "../../domain/stories";
-import { storyKey } from "../../domain/utils/record-key";
 import type { ApplicationStore, StoryRepositoryPort } from "../ports";
 import type { StoryStatePort } from "./state";
 export async function prepareSeparateStory(
@@ -98,7 +98,7 @@ export async function prepareSeparateStory(
         taskId: child.id,
         version: 1,
       };
-      store.plans.put(`${child.id}:1`, projected);
+      store.plans.put(planKey(child.id, 1), projected);
       store.tasks.update(
         child.id,
         child.revision,
@@ -116,9 +116,9 @@ export async function prepareSeparateStory(
           },
         },
       );
-      const profile = store.profiles.get(`${task.repositoryId}:${source}`);
+      const profile = store.profiles.get(profileKey(task.repositoryId, source));
       if (profile)
-        store.profiles.put(`${child.repositoryId}:${source}`, profile);
+        store.profiles.put(profileKey(child.repositoryId, source), profile);
     }
     const updated = {
       ...run,
@@ -150,7 +150,7 @@ export async function reconcileFeatureStories(
   const task = store.tasks.get(featureId);
   const e = stories.getExecution(featureId);
   if (
-    e?.selection.mode !== "separate_pr" ||
+    e?.selection.mode !== StoryMode.SEPARATE_PR ||
     task.reason !== TaskReason.STORY_RUNNING ||
     task.status !== TaskStatus.BLOCKED
   )
@@ -195,7 +195,7 @@ export async function reconcileFeatureStories(
             reason:
               all || e.selection.continueAutomatically
                 ? null
-                : "story_checkpoint",
+                : TaskReason.STORY_CHECKPOINT,
           },
           { type: EventType.FEATURE_PROGRESS, data: { storyId: run.storyId } },
         );

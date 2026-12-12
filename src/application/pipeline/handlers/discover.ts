@@ -1,3 +1,4 @@
+import { profileKey } from "../../../domain/utils/record-key";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import { ApplicationErrorCode } from "../../constants/index";
 import type { StageHandlerContext } from "../context";
@@ -23,7 +24,10 @@ export function createDiscoverHandler(
       profile.evidence.some((e) => !docs.some((d) => d.path === e.path))
     )
       throw new Error(ApplicationErrorCode.INVALID_PROFILE_EVIDENCE);
-    store.profiles.put(`${task.repositoryId}:${task.sourceCommit}`, profile);
+    store.profiles.put(
+      profileKey(task.repositoryId, task.sourceCommit),
+      profile,
+    );
     return queuedStageResult(PipelineStage.ANALYZE, profile);
   };
 }

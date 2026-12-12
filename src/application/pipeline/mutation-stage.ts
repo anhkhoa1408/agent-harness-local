@@ -1,3 +1,4 @@
+import { profileKey } from "../../domain/utils/record-key";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
 import { TaskStatus } from "../../domain/constants/task-status";
@@ -27,7 +28,7 @@ export function createMutationHandler(
         task: stageTask(task),
         plan,
         profile: store.profiles.get(
-          `${task.repositoryId}:${task.sourceCommit}`,
+          profileKey(task.repositoryId, task.sourceCommit),
         ),
         ...(task.stage === PipelineStage.REPAIR
           ? {

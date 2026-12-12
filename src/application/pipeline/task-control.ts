@@ -1,3 +1,4 @@
+import { StoryMode } from "../../domain/constants/story-mode";
 import { ApplicationErrorCode, EventType } from "../constants/index";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
@@ -108,7 +109,7 @@ export function processTaskControl(
       throw new Error(ApplicationErrorCode.RUNTIME_RECONCILIATION_REQUIRED);
     const e = storyService.getExecution(task.id);
     const pending =
-      e?.selection.mode === "separate_pr"
+      e?.selection.mode === StoryMode.SEPARATE_PR
         ? storyService
             .listStoryRuns(task.id)
             .find((r) => r.childTaskId && r.state !== StoryRunState.COMPLETED)

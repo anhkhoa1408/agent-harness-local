@@ -1,3 +1,4 @@
+import { profileKey } from "../../../domain/utils/record-key";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import { TaskStatus } from "../../../domain/constants/task-status";
 import type { StageHandlerContext } from "../context";
@@ -15,7 +16,7 @@ export function createAnalyzeHandler(
       {
         task: stageTask(task),
         profile: store.profiles.get(
-          `${task.repositoryId}:${task.sourceCommit}`,
+          profileKey(task.repositoryId, task.sourceCommit),
         ),
       },
       signal,

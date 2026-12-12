@@ -1,3 +1,4 @@
+import { profileKey } from "../../../domain/utils/record-key";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
@@ -18,7 +19,7 @@ export function createPlanHandler(context: StageHandlerContext): StageHandler {
           .filter((c) => c.version === task.planVersion),
         analysis: store.analyses.get(task.id),
         profile: store.profiles.get(
-          `${task.repositoryId}:${task.sourceCommit}`,
+          profileKey(task.repositoryId, task.sourceCommit),
         ),
         storyInstruction: task.splitIntoStories
           ? "Return nonempty stories partitioning all criteria and steps exactly once. Each story needs id, title, outcome, points (1,2,3,5,8), dependsOn, criterionIds, stepIds. Stories should be small independently testable deliveries. Dependencies must be acyclic and include cross-story step dependencies. Never estimate quota or choose stories for the user."

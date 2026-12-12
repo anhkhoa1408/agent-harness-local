@@ -1,3 +1,4 @@
+import { AttemptStatus } from "../../domain/constants/attempt-status";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
 import { ApplicationErrorCode, EventType } from "../constants/index";
 import type { Task, AiStage, Stage } from "../../domain/contracts";
@@ -83,8 +84,8 @@ export class StageAgentExecutor {
         (a) =>
           a.taskId === task.id &&
           a.stage === runtimeStage &&
-          a.status === "running",
-      ) as { id: string } | undefined;
+          a.status === AttemptStatus.RUNNING,
+      );
     const attemptId = attempt?.id ?? this.runtime.id();
     const parent = store.parents.get(task.id);
     const input: DelegatedStageInput = {
@@ -160,7 +161,7 @@ export class StageAgentExecutor {
               ...event.data,
             });
           } else if (event.type === "diagnostic") {
-            store.events.add(task.id, "context_mode.unavailable", {
+            store.events.add(task.id, EventType.CONTEXT_MODE_UNAVAILABLE, {
               stage: runtimeStage,
               attemptId,
               code: event.data.code,

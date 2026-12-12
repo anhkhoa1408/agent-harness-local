@@ -1,10 +1,12 @@
+import { StoryRunState } from "../../../domain/constants/story-run-state";
+import { StoryMode } from "../../../domain/constants/story-mode";
 import { TaskReason } from "../../../domain/constants/task-reason";
-import { planKey } from "../../../domain/utils/record-key";
+import { bundleKey, planKey } from "../../../domain/utils/record-key";
 import { DomainErrorCode } from "../../../domain/constants/domain-error-code";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import { TaskStatus } from "../../../domain/constants/task-status";
 import { ApplicationErrorCode, EventType } from "../../constants/index";
-import type { Bundle } from "../../agent-execution";
+import { mentionsShopifyTheme, type Bundle } from "../../agent-execution";
 
 import {
   canImplement,
@@ -28,7 +30,7 @@ export function createPrepareHandler(
   } = context;
   return async (task, signal) => {
     const e = storyService.getExecution(task.id);
-    if (e?.selection.mode === "separate_pr") {
+    if (e?.selection.mode === StoryMode.SEPARATE_PR) {
       const approvedPlan = context.validation.plan(
         store.plans.get(planKey(task.id, task.planVersion)),
       );
@@ -51,9 +53,11 @@ export function createPrepareHandler(
     if (!canImplement(effective, plan))
       throw new Error(DomainErrorCode.PLAN_NOT_APPROVED);
     const resumingStories =
-      e?.selection.mode === "shared_pr" &&
+      e?.selection.mode === StoryMode.SHARED_PR &&
       !!task.worktree &&
-      storyService.listStoryRuns(task.id).some((r) => r.state !== "pending");
+      storyService
+        .listStoryRuns(task.id)
+        .some((r) => r.state !== StoryRunState.PENDING);
     const path = await context.repositoryIO.prepareWorktree(
       repository(task),
       task,
@@ -68,13 +72,13 @@ export function createPrepareHandler(
           async (conflicts) => {
             await executor.freezeTaskBundles(task);
             const baseline =
-              (store.bundles.get(`${task.id}:repair`) as Bundle).files.find(
-                (f) => f.id === "baseline",
-              )?.content ?? "";
+              (
+                store.bundles.get(bundleKey(task.id, "repair")) as Bundle
+              ).files.find((f) => f.id === "baseline")?.content ?? "";
             const rules = await context.contextIO.rules(
               path,
               conflicts,
-              /\b(liquid|shopify)\b/i.test(task.requirement),
+              mentionsShopifyTheme(task.requirement),
             );
             const result = await executor.executeAgentStage(
               { ...task, worktree: path },
@@ -127,14 +131,14 @@ export function createPrepareHandler(
     const scoped = await context.contextIO.rules(
       path,
       plan.steps.flatMap((s) => s.files),
-      /\b(liquid|shopify)\b/i.test(task.requirement),
+      mentionsShopifyTheme(task.requirement),
     );
     for (const stage of [
       PipelineStage.IMPLEMENT,
       PipelineStage.REPAIR,
       PipelineStage.REVIEW,
     ] as const) {
-      const key = `${task.id}:${stage}`;
+      const key = bundleKey(task.id, stage);
       const original = store.bundles.get(key) as Bundle;
       if (!original) throw new Error(ApplicationErrorCode.CONTEXT_MISSING);
       const files = [
@@ -185,7 +189,7 @@ export function createPrepareHandler(
       },
     );
     const nextStage =
-      e?.selection.mode === "shared_pr"
+      e?.selection.mode === StoryMode.SHARED_PR
         ? task.resumeStage === PipelineStage.REPAIR
           ? PipelineStage.REPAIR
           : e.aggregate

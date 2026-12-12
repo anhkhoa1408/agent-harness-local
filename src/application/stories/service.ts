@@ -1,3 +1,4 @@
+import { StoryMode } from "../../domain/constants/story-mode";
 import { planKey } from "../../domain/utils/record-key";
 export { storyKey } from "../../domain/utils/record-key";
 import { ApplicationErrorCode } from "../constants/index";
@@ -56,7 +57,7 @@ export class StoryService {
   }
   getEffectiveTask(task: Task): Task {
     const e = this.getExecution(task.id);
-    return e?.selection.mode === "shared_pr"
+    return e?.selection.mode === StoryMode.SHARED_PR
       ? {
           ...task,
           sourceCommit: e.aggregate ? task.sourceCommit : e.baselineCommit,
@@ -73,7 +74,7 @@ export class StoryService {
     if (
       !e ||
       e.selection.planVersion !== plan.version ||
-      e.selection.mode !== "shared_pr"
+      e.selection.mode !== StoryMode.SHARED_PR
     )
       return plan;
     return e.aggregate
@@ -130,7 +131,7 @@ export class StoryService {
     this.assertEvidence(task);
     const execution = this.getExecution(task.id);
     if (
-      execution?.selection.mode !== "shared_pr" ||
+      execution?.selection.mode !== StoryMode.SHARED_PR ||
       execution.aggregate ||
       !execution.activeStoryId
     )

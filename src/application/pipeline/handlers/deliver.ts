@@ -1,3 +1,4 @@
+import { StoryMode } from "../../../domain/constants/story-mode";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import { TaskStatus } from "../../../domain/constants/task-status";
 import { createStoryCheckpoint, createDelivery } from "../../delivery";
@@ -11,7 +12,7 @@ export function createDeliverHandler(
   const { store, planOf, storyService } = context;
   return async (task, signal) => {
     const e = storyService.getExecution(task.id);
-    if (e?.selection.mode === "shared_pr") {
+    if (e?.selection.mode === StoryMode.SHARED_PR) {
       storyService.assertEvidence(task);
       if (!e.aggregate) {
         const checkpoint = await createStoryCheckpoint(
@@ -31,7 +32,7 @@ export function createDeliverHandler(
       store,
       context.deliveryIO,
       context.validation,
-      e?.selection.mode === "shared_pr"
+      e?.selection.mode === StoryMode.SHARED_PR
         ? {
             plan: planOf(task),
             reportAppendix: `\n\n## Story checkpoints\n${storyService

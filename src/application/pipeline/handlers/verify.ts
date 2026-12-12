@@ -40,7 +40,7 @@ export function createVerifyHandler(
     const failures = plan.checks.filter(
       (s) =>
         s.required &&
-        !checks.some((c) => c.id === s.id && c.status === "passed"),
+        !checks.some((c) => c.id === s.id && c.status === CheckStatus.PASSED),
     );
     if (failures.length) {
       const blocked = checks.find(
@@ -110,7 +110,11 @@ export function createVerifyHandler(
             type: "screenshot",
           });
       }
-      if (checks.some((c) => c.id.startsWith("ui:") && c.status !== "passed")) {
+      if (
+        checks.some(
+          (c) => c.id.startsWith("ui:") && c.status !== CheckStatus.PASSED,
+        )
+      ) {
         return queuedStageResult(PipelineStage.REPAIR, checks);
       }
     }

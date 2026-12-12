@@ -1,3 +1,5 @@
+import { TaskReason } from "../../domain/constants/task-reason";
+import { StoryMode } from "../../domain/constants/story-mode";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
@@ -17,7 +19,7 @@ export function assertEvidence(
   task: Task,
 ) {
   const e = stories.getExecution(task.id);
-  if (!e || e.selection.mode !== "shared_pr") return;
+  if (!e || e.selection.mode !== StoryMode.SHARED_PR) return;
   const expected = {
     storyId: e.aggregate ? null : e.activeStoryId,
     planVersion: task.planVersion,
@@ -36,7 +38,7 @@ export function recordEvidence(
   task: Task,
 ) {
   const e = stories.getExecution(task.id);
-  if (e?.selection.mode === "shared_pr")
+  if (e?.selection.mode === StoryMode.SHARED_PR)
     store.storyEvidence.put(task.id, {
       storyId: e.aggregate ? null : e.activeStoryId,
       planVersion: task.planVersion,
@@ -97,7 +99,9 @@ export function completeSharedStory(
       status: e.selection.continueAutomatically
         ? TaskStatus.QUEUED
         : TaskStatus.PAUSED,
-      reason: e.selection.continueAutomatically ? null : "story_checkpoint",
+      reason: e.selection.continueAutomatically
+        ? null
+        : TaskReason.STORY_CHECKPOINT,
       output: checkpoint,
     };
     const current = store.tasks.get(task.id);
@@ -127,7 +131,7 @@ export async function assertSharedHead(
   delivery = false,
 ) {
   const e = stories.getExecution(task.id);
-  if (e?.selection.mode !== "shared_pr" || !task.worktree) return;
+  if (e?.selection.mode !== StoryMode.SHARED_PR || !task.worktree) return;
   const head = await repository.head(task.worktree);
   if (head === e.baselineCommit) return;
   if (delivery && e.aggregate) {

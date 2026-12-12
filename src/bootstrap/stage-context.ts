@@ -1,3 +1,4 @@
+import { StoryMode } from "../domain/constants/story-mode";
 import { join } from "node:path";
 import type { Store } from "../infrastructure/persistence/store";
 import type { Task, Plan, Repository } from "../domain/contracts";
@@ -21,7 +22,7 @@ export function createStageContext(raw: Store, data: string) {
   const planService = services.plans;
   const artifacts = (task: Task) => {
     const e = storyService.getExecution(task.id);
-    return e?.selection.mode === "shared_pr"
+    return e?.selection.mode === StoryMode.SHARED_PR
       ? join(
           data,
           "artifacts",

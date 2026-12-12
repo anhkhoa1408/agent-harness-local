@@ -16,7 +16,7 @@ import type { RuntimePort } from "../runtime";
 import type { StoryStatePort } from "./state";
 
 const started = (runs: StoryRun[]) =>
-  runs.some((r) => r.state !== "pending" || r.childTaskId);
+  runs.some((r) => r.state !== StoryRunState.PENDING || r.childTaskId);
 
 export function validateStoryReplan(
   store: ApplicationStore,
