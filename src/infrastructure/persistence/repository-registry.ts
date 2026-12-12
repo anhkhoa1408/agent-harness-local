@@ -1,4 +1,7 @@
 import { TaskReason } from "../../domain/constants/task-reason";
+import { TaskStatus } from "../../domain/constants/task-status";
+import { AttemptStatus } from "../../domain/constants/attempt-status";
+import { RecordKind } from "./constants/record-kind";
 import { ApplicationErrorCode } from "../../application/constants/index";
 import type { DatabaseSync } from "node:sqlite";
 import { transaction } from "./database";
@@ -9,8 +12,8 @@ export function createRepositoryRegistry(db: DatabaseSync) {
       return transaction(db, () => {
         if (
           !db
-            .prepare("SELECT 1 FROM records WHERE kind='repository' AND id=?")
-            .get(repositoryId)
+            .prepare("SELECT 1 FROM records WHERE kind=? AND id=?")
+            .get(RecordKind.REPOSITORY, repositoryId)
         )
           throw new Error(ApplicationErrorCode.REPOSITORY_NOT_FOUND);
         const tasks = db
@@ -23,22 +26,22 @@ export function createRepositoryRegistry(db: DatabaseSync) {
           const state = JSON.parse(task.body);
           const latestAttempt = db
             .prepare(
-              "SELECT json_extract(body,'$.status') AS status FROM records WHERE kind='attempt' AND json_extract(body,'$.taskId')=? ORDER BY rowid DESC LIMIT 1",
+              "SELECT json_extract(body,'$.status') AS status FROM records WHERE kind=? AND json_extract(body,'$.taskId')=? ORDER BY rowid DESC LIMIT 1",
             )
-            .get(task.id) as { status: string } | undefined;
+            .get(RecordKind.ATTEMPT, task.id) as { status: string } | undefined;
           const exclusion = db
-            .prepare("SELECT 1 FROM records WHERE kind='exclusion' AND id=?")
-            .get(task.id);
+            .prepare("SELECT 1 FROM records WHERE kind=? AND id=?")
+            .get(RecordKind.EXCLUSION, task.id);
           const activeCommand = db
             .prepare(
               "SELECT 1 FROM commands WHERE task_id=? AND state='running'",
             )
             .get(task.id);
           if (
-            state.status === "running" ||
+            state.status === TaskStatus.RUNNING ||
             exclusion ||
             activeCommand ||
-            (latestAttempt?.status === "running" &&
+            (latestAttempt?.status === AttemptStatus.RUNNING &&
               state.reason !== TaskReason.HOST_RESTART_CONFIRMED)
           )
             throw new Error(ApplicationErrorCode.REPOSITORY_BUSY);
@@ -55,9 +58,10 @@ export function createRepositoryRegistry(db: DatabaseSync) {
         }
 
         db.prepare(
-          "DELETE FROM records WHERE kind='profile' AND (json_extract(body,'$.repositoryId')=? OR substr(id,1,length(?)+1)=? || ':')",
-        ).run(repositoryId, repositoryId, repositoryId);
-        db.prepare("DELETE FROM records WHERE kind='repository' AND id=?").run(
+          "DELETE FROM records WHERE kind=? AND (json_extract(body,'$.repositoryId')=? OR substr(id,1,length(?)+1)=? || ':')",
+        ).run(RecordKind.PROFILE, repositoryId, repositoryId, repositoryId);
+        db.prepare("DELETE FROM records WHERE kind=? AND id=?").run(
+          RecordKind.REPOSITORY,
           repositoryId,
         );
 

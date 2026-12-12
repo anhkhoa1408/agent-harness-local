@@ -1,5 +1,4 @@
-import { ExecutionMode } from "../../domain/constants/execution-mode";
-import { CodexPermissions } from "./constants/codex-permissions";
+import { approvalPolicy, sandboxMode } from "./permissions";
 import { CodexRpcMethod } from "./constants/codex-rpc-method";
 import { CodexLimits } from "./constants/codex-limits";
 import { CodexErrorCode } from "./constants/codex-error-code";
@@ -26,11 +25,11 @@ export class CodexClient implements AgentClient {
     } = {},
   ) {}
   async initialize() {
-    await this.rpc.request("initialize", {
+    await this.rpc.request(CodexRpcMethod.INITIALIZE, {
       clientInfo: { name: "agent-harness", version: "0.1.0" },
       capabilities: { experimentalApi: true },
     });
-    this.rpc.notify("initialized");
+    this.rpc.notify(CodexRpcMethod.INITIALIZED);
   }
   async listModels(): Promise<ModelInfo[]> {
     const models: ModelInfo[] = [];
@@ -93,7 +92,7 @@ export class CodexClient implements AgentClient {
     onEvent: (e: AgentEvent) => void,
     signal: AbortSignal,
   ): Promise<AgentRun> {
-    if (signal.aborted) throw new Error("interrupted");
+    if (signal.aborted) throw new Error(CodexErrorCode.INTERRUPTED);
     const thread = await this.rpc.request(
       input.threadId
         ? CodexRpcMethod.THREAD_RESUME
@@ -102,13 +101,8 @@ export class CodexClient implements AgentClient {
         ...(input.threadId ? { threadId: input.threadId } : {}),
         cwd: input.cwd,
         model: input.model.model,
-        sandbox: input.write
-          ? CodexPermissions.SANDBOX_WORKSPACE_WRITE
-          : CodexPermissions.SANDBOX_READ_ONLY,
-        approvalPolicy:
-          input.executionMode === ExecutionMode.AUTO
-            ? CodexPermissions.APPROVAL_NEVER
-            : CodexPermissions.APPROVAL_ON_REQUEST,
+        sandbox: sandboxMode(input.write),
+        approvalPolicy: approvalPolicy(input.executionMode),
         developerInstructions: input.instructions,
       },
     );
@@ -186,13 +180,15 @@ export class CodexClient implements AgentClient {
           turnId = id;
 
           if (p.turn?.status === "interrupted") {
-            fail(new Error("interrupted"));
+            fail(new Error(CodexErrorCode.INTERRUPTED));
 
             return;
           }
 
           if (p.turn?.status !== "completed") {
-            fail(new Error(p.turn?.error?.message ?? "agent_failed"));
+            fail(
+              new Error(p.turn?.error?.message ?? CodexErrorCode.AGENT_FAILED),
+            );
 
             return;
           }

@@ -1,5 +1,4 @@
-import { CodexPermissions } from "./constants/codex-permissions";
-import { ExecutionMode } from "../../domain/constants/execution-mode";
+import { approvalPolicy, sandboxType } from "./permissions";
 import { waitForRetry } from "./utils/retry-delay";
 import { CodexLimits } from "./constants/codex-limits";
 import { CodexRpcMethod } from "./constants/codex-rpc-method";
@@ -85,14 +84,8 @@ export function matchesAgentSettings(
     response.model === choice.model &&
     (!child || response.reasoningEffort === choice.effort) &&
     response.cwd === input.cwd &&
-    response.approvalPolicy ===
-      (input.executionMode === ExecutionMode.AUTO
-        ? CodexPermissions.APPROVAL_NEVER
-        : CodexPermissions.APPROVAL_ON_REQUEST) &&
-    response.sandbox?.type ===
-      (input.write
-        ? CodexPermissions.SANDBOX_TYPE_WORKSPACE_WRITE
-        : CodexPermissions.SANDBOX_TYPE_READ_ONLY) &&
+    response.approvalPolicy === approvalPolicy(input.executionMode) &&
+    response.sandbox?.type === sandboxType(input.write) &&
     response.sandbox.networkAccess === false
   );
 }

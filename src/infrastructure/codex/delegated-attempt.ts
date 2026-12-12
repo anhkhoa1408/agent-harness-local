@@ -203,7 +203,7 @@ export class DelegatedStageAttempt {
     }
   };
   private onAbort = () => {
-    void this.interruptAgentTreeAndConfirmStopped("interrupted");
+    void this.interruptAgentTreeAndConfirmStopped(CodexErrorCode.INTERRUPTED);
   };
   private stopForContractViolation = (reason: string) => {
     void this.interruptAgentTreeAndConfirmStopped(reason);
@@ -241,7 +241,8 @@ export class DelegatedStageAttempt {
 
       if (turn?.status === "inProgress") {
         this.deadlineTimer ??= setTimeout(
-          () => this.stopForContractViolation("subagent_incomplete"),
+          () =>
+            this.stopForContractViolation(CodexErrorCode.SUBAGENT_INCOMPLETE),
           this.timeoutMs,
         );
 
@@ -336,7 +337,7 @@ export class DelegatedStageAttempt {
         turnId: p.turn.id,
         status: "inProgress",
       });
-      this.stopForContractViolation("subagent_reuse_violation");
+      this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
 
       return;
     }
@@ -352,7 +353,7 @@ export class DelegatedStageAttempt {
     ) {
       if (!this.liveThreads.has(item.agentThreadId))
         this.liveThreads.set(item.agentThreadId, {});
-      this.stopForContractViolation("subagent_reuse_violation");
+      this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
 
       return;
     }
@@ -369,7 +370,7 @@ export class DelegatedStageAttempt {
       if (old.length) {
         for (const id of old)
           if (!this.liveThreads.has(id)) this.liveThreads.set(id, {});
-        this.stopForContractViolation("subagent_reuse_violation");
+        this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
 
         return;
       }
@@ -385,7 +386,7 @@ export class DelegatedStageAttempt {
     }
 
     if (
-      m.method === "rawResponseItem/completed" &&
+      m.method === CodexRpcMethod.RAW_RESPONSE_ITEM_COMPLETED &&
       item?.type === "function_call" &&
       item.name === "spawn_agent"
     ) {
@@ -510,8 +511,8 @@ export class DelegatedStageAttempt {
       ) {
         this.stopForContractViolation(
           p.turn.status === "interrupted"
-            ? "interrupted"
-            : (p.turn.error?.message ?? "agent_failed"),
+            ? CodexErrorCode.INTERRUPTED
+            : (p.turn.error?.message ?? CodexErrorCode.AGENT_FAILED),
         );
 
         return;
@@ -546,9 +547,7 @@ export class DelegatedStageAttempt {
         "contextCompaction",
       ].includes(item?.type)
     )
-      this.stopForContractViolation(
-        "parent_tool_violation: runtime_state_unknown",
-      );
+      this.stopForContractViolation(CodexErrorCode.PARENT_TOOL_VIOLATION);
     if (
       m.method === CodexRpcMethod.ITEM_STARTED ||
       m.method === CodexRpcMethod.ITEM_COMPLETED

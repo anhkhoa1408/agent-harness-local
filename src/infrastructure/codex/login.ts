@@ -1,3 +1,4 @@
+import { CodexErrorCode } from "./constants/codex-error-code";
 import { SystemLimits } from "../system/constants/system-limits";
 import { ApplicationErrorCode } from "../../application/constants/index";
 
@@ -106,7 +107,7 @@ export class CodexLogin implements LoginService {
     child.stdout!.on("data", receive);
     child.stderr!.on("data", receive);
     const timer = setTimeout(() => {
-      this.current = state("error", "login_expired");
+      this.current = state("error", CodexErrorCode.LOGIN_EXPIRED);
       child.kill("SIGTERM");
     }, this.timeoutMs);
     timer.unref();
@@ -126,7 +127,7 @@ export class CodexLogin implements LoginService {
             this.current =
               code === 0
                 ? state("authenticated")
-                : state("error", "login_failed");
+                : state("error", CodexErrorCode.LOGIN_FAILED);
         }
 
         resolve();
