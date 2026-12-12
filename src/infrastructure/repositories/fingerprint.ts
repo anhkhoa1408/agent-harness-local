@@ -2,6 +2,7 @@ import { lstat, readFile, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { gitText } from "./inspect";
+
 export async function fingerprintWorktree(
   path: string,
   excluded: string[] = [],
@@ -24,10 +25,12 @@ export async function fingerprintWorktree(
     .filter((p) => !excluded.includes(p));
   const hash = createHash("sha256");
   hash.update(base);
+
   for (const file of [
     ...new Set([...original, ...tracked, ...untracked]),
   ].sort()) {
     hash.update(JSON.stringify(file));
+
     try {
       const info = await lstat(join(path, file));
       hash.update(JSON.stringify([info.mode & 0o111, info.isSymbolicLink()]));
@@ -39,5 +42,6 @@ export async function fingerprintWorktree(
       hash.update("deleted");
     }
   }
+
   return hash.digest("hex");
 }

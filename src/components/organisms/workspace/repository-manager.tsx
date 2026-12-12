@@ -24,9 +24,11 @@ export function RepositoryManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   async function remove(repo: Repository) {
     setBusy(true);
     setError("");
+
     try {
       await onRemove(repo);
       setSelectedId(null);
@@ -36,6 +38,7 @@ export function RepositoryManager({
       setBusy(false);
     }
   }
+
   return (
     <Dialog
       onOpenChange={() => {
@@ -68,6 +71,7 @@ export function RepositoryManager({
                   task.status === "running" ||
                   task.reason === "runtime_state_unknown",
               );
+
               return (
                 <li
                   key={repo.id}

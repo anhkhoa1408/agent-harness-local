@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { ModelService, type Settings } from "../../src/application/models";
 import { defaultModels } from "../../src/domain/model-policy";
+
 function fixture(initial: Settings | null = null) {
   let saved = initial;
   const service = new ModelService(
@@ -17,8 +18,10 @@ function fixture(initial: Settings | null = null) {
       ],
     },
   );
+
   return { service, read: () => saved };
 }
+
 test("missing settings receive defaults without requiring a live agent", () => {
   const f = fixture();
   expect(f.service.getSettings().models.plan).toEqual({

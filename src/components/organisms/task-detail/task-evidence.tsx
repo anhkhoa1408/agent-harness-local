@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
+
 export function TaskEvidence({
   detail,
   busy,
@@ -17,6 +18,7 @@ export function TaskEvidence({
 }) {
   const [tab, setTab] = useState("plan");
   const { task, plan, checks, review, delivery, acceptance, runtime } = detail;
+
   return (
     <Card className="min-w-0">
       <CardContent className="space-y-6">

@@ -80,6 +80,7 @@ export class WorkerRuntime {
     const stop = () => this.active?.abort.abort();
     signal.addEventListener("abort", stop);
     restoreInterruptedTasks(store, bootId);
+
     try {
       while (!signal.aborted && !this.lost) {
         let c;
@@ -103,6 +104,7 @@ export class WorkerRuntime {
               t.reason === TaskReason.STORY_RUNNING,
           ))
           await storyService.reconcileFeatureStories(feature.id, signal);
+
         if (!this.active && !store.exclusions.list().length) {
           const claimed = store.atomic(() => {
             const next = store.tasks
@@ -174,8 +176,10 @@ export class WorkerRuntime {
               bootId,
               workerPid: runtime.pid,
             });
+
             return { next, task, attempt, abort };
           });
+
           if (claimed) {
             const { next, task, attempt, abort } = claimed;
             const entry = {
@@ -197,9 +201,12 @@ export class WorkerRuntime {
             );
           }
         }
+
         await runtime.sleep(WorkerTiming.WORKER_POLL_INTERVAL_MS);
       }
+
       const pending = this.active;
+
       if (pending) {
         pending.abort.abort();
         await pending.promise;

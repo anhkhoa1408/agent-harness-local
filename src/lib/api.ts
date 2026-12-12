@@ -1,5 +1,6 @@
 "use client";
 let csrf = "";
+
 export async function api<T = unknown>(
   path: string,
   method = "GET",
@@ -10,6 +11,7 @@ export async function api<T = unknown>(
     const session = await api<{ csrf: string }>("session");
     csrf = session.csrf;
   }
+
   const response = await fetch(`/api/${path}`, {
     method,
     headers: {
@@ -20,19 +22,23 @@ export async function api<T = unknown>(
     cache: "no-store",
     signal,
   });
+
   if (response.status === 403) {
     // A full navigation is required to bootstrap the local session cookie.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/session");
     throw new Error("Đang mở phiên local…");
   }
+
   const result = await response.json();
   if (!response.ok)
     throw new Error(
       result.error + (result.details ? `: ${result.details.join(", ")}` : ""),
     );
+
   return result;
 }
+
 export const statusLabel: Record<string, string> = {
   queued: "Trong hàng đợi",
   running: "Đang chạy",

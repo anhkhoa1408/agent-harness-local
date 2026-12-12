@@ -7,6 +7,7 @@ import type { GitHubPort } from "../../application/delivery";
 const exec = promisify(execFile);
 export const deliveryBranchMarker = (head: string) =>
   `<!-- agent-harness:branch:${head} -->`;
+
 async function executeGitHubCommand(args: string[]) {
   return (
     await exec("gh", args, {
@@ -14,6 +15,7 @@ async function executeGitHubCommand(args: string[]) {
     })
   ).stdout.trim();
 }
+
 export const githubCli: GitHubPort = {
   async findPullRequest(repo, head, base) {
     const list = JSON.parse(
@@ -36,6 +38,7 @@ export const githubCli: GitHubPort = {
     const own = list.find((p) => p.body.includes(deliveryBranchMarker(head)));
     if (!own || own.state !== "OPEN")
       throw new Error(DeliveryErrorCode.PULL_REQUEST_COLLISION);
+
     return { url: own.url, headCommit: own.headRefOid };
   },
   async createPullRequest(i) {
@@ -55,6 +58,7 @@ export const githubCli: GitHubPort = {
     ]);
   },
 };
+
 export function githubRepository(url: string) {
   const match =
     /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(
@@ -62,5 +66,6 @@ export function githubRepository(url: string) {
     );
   if (!match)
     throw new Error(DeliveryErrorCode.DELIVERY_ERROR_REMOTE_NOT_GITHUB);
+
   return match[1];
 }

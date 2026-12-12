@@ -2,6 +2,7 @@ import { test, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { dependencyViolations } from "../support/dependencies";
+
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
@@ -11,6 +12,7 @@ function files(dir: string): string[] {
         : [],
   );
 }
+
 test("all backend layers obey inward dependency and public-module rules without exceptions", () => {
   const root = resolve("src");
   const sources = Object.fromEntries(

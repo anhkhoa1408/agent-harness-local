@@ -21,6 +21,7 @@ export function parentReceiptSchema(
 
 export function stageAssignment(input: DelegatedStageInput) {
   const d = input.delegation!;
+
   return {
     stage: d.stage,
     attemptId: d.attemptId,

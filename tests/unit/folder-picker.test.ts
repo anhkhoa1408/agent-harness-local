@@ -42,6 +42,7 @@ test("dialog failures are sanitized and allow retry", async () => {
   let fail = true;
   const pick = createFolderPicker("darwin", async () => {
     if (fail) throw new Error("private system error");
+
     return { stdout: "/tmp/repo/\n" };
   });
   await expect(pick()).rejects.toThrow("folder_picker_failed");

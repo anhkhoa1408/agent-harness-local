@@ -33,6 +33,7 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
             message: "Không thể kiểm tra đăng nhập. Thử tải lại trang.",
           });
       });
+
     return () => {
       active = false;
     };
@@ -48,5 +49,6 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
         </div>
       </AuthLayout>
     );
+
   return <WorkspaceLayout>{children}</WorkspaceLayout>;
 }

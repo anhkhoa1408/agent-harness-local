@@ -18,12 +18,14 @@ import type { TaskDetailData } from "@/components/organisms/task-detail/types";
 import { TaskRequests } from "@/components/organisms/task-detail/task-requests";
 import { TaskEvidence } from "@/components/organisms/task-detail/task-evidence";
 import { TaskTimeline } from "@/components/organisms/task-detail/task-timeline";
+
 export function TaskDetailPage({ id }: { id: string }) {
   const [detail, setDetail] = useState<TaskDetailData | null>(null),
     [events, setEvents] = useState<Event[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     cursor = useRef(0);
+
   async function load() {
     try {
       const [d, e] = await Promise.all([
@@ -31,6 +33,7 @@ export function TaskDetailPage({ id }: { id: string }) {
         api<Event[]>(`tasks/${id}/events?after=${cursor.current}`),
       ]);
       setDetail(d);
+
       if (e.length) {
         cursor.current = e.at(-1)!.seq;
         setEvents((old) =>
@@ -43,16 +46,20 @@ export function TaskDetailPage({ id }: { id: string }) {
       setError(String(e));
     }
   }
+
   const poll = useEffectEvent(load);
   useEffect(() => {
     void poll();
     const timer = setInterval(() => void poll(), 1000);
+
     return () => clearInterval(timer);
   }, [id]);
+
   async function command(kind: ControlCommand["kind"], payload: unknown = {}) {
     if (!detail || busy) return;
     setBusy(true);
     setError("");
+
     try {
       const latest = await api<TaskDetailData>(`tasks/${id}`);
       await api(`tasks/${id}/commands`, "POST", {
@@ -68,6 +75,7 @@ export function TaskDetailPage({ id }: { id: string }) {
       setBusy(false);
     }
   }
+
   if (!detail)
     return (
       <FeedbackMessage tone={error ? "error" : "info"}>
@@ -76,6 +84,7 @@ export function TaskDetailPage({ id }: { id: string }) {
     );
   const { task, analysis, delivery } = detail;
   const terminal = ["completed", "cancelled"].includes(task.status);
+
   return (
     <>
       <Link

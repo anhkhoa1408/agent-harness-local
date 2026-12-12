@@ -25,6 +25,7 @@ export function StoryPicker({
         .filter((id) => !selection.storyIds.includes(id)),
     ),
   ];
+
   return (
     <fieldset
       disabled={disabled}
@@ -128,14 +129,17 @@ export function StoryPicker({
     </fieldset>
   );
 }
+
 export function validStorySelection(plan: Plan, selection: StorySelection) {
   try {
     selectedStories(plan, selection);
+
     return true;
   } catch {
     return false;
   }
 }
+
 const labels = {
   pending: "Chưa chạy",
   running: "Đang chạy",
@@ -143,9 +147,11 @@ const labels = {
   interrupted: "Gián đoạn",
   blocked: "Cần xử lý",
 };
+
 export function TaskStories({ detail }: { detail: TaskDetailData }) {
   const data = detail.stories;
   if (!data?.execution || !detail.plan?.stories) return null;
+
   return (
     <Card className="min-w-0">
       <CardContent className="space-y-4">
@@ -164,6 +170,7 @@ export function TaskStories({ detail }: { detail: TaskDetailData }) {
         {detail.plan.stories.map((story) => {
           const run = data.runs.find((r) => r.storyId === story.id),
             selected = data.execution!.selection.storyIds.includes(story.id);
+
           return (
             <div
               key={story.id}

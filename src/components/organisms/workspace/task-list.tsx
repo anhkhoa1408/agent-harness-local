@@ -11,6 +11,7 @@ import { stageLabel, statusLabel } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/molecules/status-badge";
 import { EmptyState } from "@/components/molecules/empty-state";
+
 export function TaskList({
   tasks,
   repos,
@@ -30,6 +31,7 @@ export function TaskList({
       (filterStatus === "all" || task.status === filterStatus),
   );
   const visibleTasks = filteredTasks.slice(0, Number(activityLimit));
+
   return (
     <section
       aria-labelledby="recent-activity-heading"

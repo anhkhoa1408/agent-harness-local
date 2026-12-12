@@ -40,9 +40,11 @@ export class TaskService {
     });
     await this.repository.validateBranch(repo.root, task.targetBranch);
     await this.models.validateModels(task.models);
+
     return this.store.atomic(() => {
       if (!this.store.repositories.get(task.repositoryId))
         throw new Error(ApplicationErrorCode.REPOSITORY_NOT_FOUND);
+
       return this.store.tasks.create(task);
     });
   }

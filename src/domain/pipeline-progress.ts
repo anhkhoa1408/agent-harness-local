@@ -53,6 +53,7 @@ export function pipelineProgress(
     label: "Chưa tới",
   }));
   const node = (stage: Stage) => nodes.find((n) => n.stage === stage)!;
+
   const reset = (targets: readonly Stage[]) => {
     for (const s of targets) {
       const n = node(s);
@@ -60,6 +61,7 @@ export function pipelineProgress(
       n.state = "pending";
     }
   };
+
   // Store returns attempts in insertion order, including subsequent retries.
   for (const attempt of attempts.filter((a) => a.taskId === task.id)) {
     if (attempt.stage === PipelineStage.ANALYZE)
@@ -86,6 +88,7 @@ export function pipelineProgress(
       attempt.stage === PipelineStage.PLAN &&
       output?.version != null &&
       task.approvedPlanVersion === output.version;
+
     if (
       attempt.status === AttemptStatus.COMPLETED &&
       !needsWork &&
@@ -111,6 +114,7 @@ export function pipelineProgress(
       current.label = "Chưa hoàn tất";
     }
   }
+
   if (task.status === TaskStatus.COMPLETED) {
     if (node(PipelineStage.REPAIR).state === "pending")
       Object.assign(node(PipelineStage.REPAIR), {
@@ -125,8 +129,10 @@ export function pipelineProgress(
         state: "skipped",
         label: "Thay bằng vòng sửa",
       });
+
     return nodes;
   }
+
   // A command can invalidate approval before the next attempt is recorded.
   if (task.stage === PipelineStage.ANALYZE)
     reset(stages.slice(stages.indexOf(PipelineStage.PLAN)));
@@ -156,5 +162,6 @@ export function pipelineProgress(
             )
           ? "attention"
           : "current";
+
   return nodes;
 }

@@ -22,6 +22,7 @@ const selection = (
     mode,
     continueAutomatically: auto,
   });
+
 function fixture(source = "a".repeat(40)) {
   const store = openStore(":memory:");
   const t = store.createTask({
@@ -37,10 +38,13 @@ function fixture(source = "a".repeat(40)) {
   );
   const plan = { ...storiesPlan(), taskId: task.id, sourceCommit: source };
   store.putRecord("plan", `${task.id}:1`, plan);
+
   return { store, task, plan };
 }
+
 test("selection approval persists runs, baseline and ordered active story; errors write nothing", () => {
   const { store, task } = fixture();
+
   try {
     expect(() =>
       new StoryService(store, {
@@ -82,6 +86,7 @@ test("selection approval persists runs, baseline and ordered active story; error
 });
 test("started feature locks selection; replan preserves completed story and repair count", () => {
   const { store, task, plan } = fixture();
+
   try {
     new StoryService(store, {
       readGit: readStoryGit,
@@ -130,6 +135,7 @@ test("separate child idempotency, boundary pause and dependency integration by a
   const f = await createTempRepo({ "app.js": "original" });
   const head = await gitText(f.root, ["rev-parse", "HEAD"]);
   const { store, task } = fixture(head);
+
   try {
     const repo = await inspectRepository(f.root, "main", null);
     store.putRecord("repository", task.repositoryId, repo);
@@ -205,6 +211,7 @@ test("separate child idempotency, boundary pause and dependency integration by a
 });
 test("auto-next queues coordinator, last delivery completes feature", async () => {
   const { store, task } = fixture();
+
   try {
     new StoryService(store, {
       readGit: readStoryGit,
@@ -282,12 +289,14 @@ test("worker validates selection atomically with plan approval and records story
     reason: null,
     output: null,
   });
+
   handlers.implement = async () => {
     active =
       new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).getExecution(task.id)?.activeStoryId ?? null;
+
     return {
       stage: "implement",
       status: "paused",
@@ -295,6 +304,7 @@ test("worker validates selection atomically with plan approval and records story
       output: null,
     };
   };
+
   try {
     store.enqueue({
       id: "bad",
@@ -341,6 +351,7 @@ test("dependent child refreshes source after real integration and requires a new
   const f = await createTempRepo({ "app.js": "original" }),
     head = await gitText(f.root, ["rev-parse", "HEAD"]),
     { store, task } = fixture(head);
+
   try {
     store.putRecord(
       "repository",
@@ -400,6 +411,7 @@ test("dependent child refreshes source after real integration and requires a new
 });
 test("replan migrates completed checkpoints and active baseline without resetting repair budget", () => {
   const { store, task, plan } = fixture();
+
   try {
     new StoryService(store, {
       readGit: readStoryGit,
@@ -468,6 +480,7 @@ test.each(["pause", "cancel"] as const)(
     const { store, task } = fixture();
     const stop = new AbortController();
     let began = false;
+
     try {
       new StoryService(store, {
         readGit: readStoryGit,
@@ -509,6 +522,7 @@ test.each(["pause", "cancel"] as const)(
         { type: "wait", data: {} },
       );
       const handlers = unavailableHandlers();
+
       handlers.implement = async (_t, signal) => {
         began = true;
         await new Promise<void>((_resolve, reject) =>
@@ -520,6 +534,7 @@ test.each(["pause", "cancel"] as const)(
         );
         throw new Error("unreachable");
       };
+
       const running = runWorker(store, handlers, stop.signal);
       for (let i = 0; i < 100 && !began; i++)
         await new Promise((r) => setTimeout(r, 10));
@@ -570,6 +585,7 @@ test.each(["pause", "cancel"] as const)(
 test("separate coordinator cannot prepare without current plan approval", async () => {
   const { createHandlers } = await import("../../src/bootstrap/stages");
   const { store, task } = fixture();
+
   try {
     store.putRecord("repository", task.repositoryId, {
       id: task.repositoryId,

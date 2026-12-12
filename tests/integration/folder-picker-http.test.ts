@@ -16,9 +16,11 @@ test("folder picker requires a local session and CSRF; returns selection, cancel
     async () => {
       launches++;
       if (error) throw new Error(error);
+
       return result;
     },
   );
+
   try {
     const base = "http://127.0.0.1:3100",
       host = "127.0.0.1:3100";
@@ -49,6 +51,7 @@ test("folder picker requires a local session and CSRF; returns selection, cancel
           ...extra,
         },
       });
+
     for (const extra of [
       { cookie: "" },
       { "x-harness-csrf": "" },
@@ -56,6 +59,7 @@ test("folder picker requires a local session and CSRF; returns selection, cancel
     ]) {
       expect((await handle(request("POST", extra))).status).toBe(403);
     }
+
     expect((await handle(request("GET"))).status).toBe(404);
     expect(launches).toBe(0);
     expect(await (await handle(request())).json()).toEqual({
@@ -64,6 +68,7 @@ test("folder picker requires a local session and CSRF; returns selection, cancel
     result = null;
     expect(await (await handle(request())).json()).toEqual({ path: null });
     expect(store.listRecords("repository")).toEqual([]);
+
     for (const [code, status] of [
       ["folder_picker_busy", 409],
       ["folder_picker_unsupported", 501],

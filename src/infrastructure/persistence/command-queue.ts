@@ -16,19 +16,24 @@ export function createCommandQueue(
     enqueue(raw: ControlCommand): boolean {
       const command = ControlCommandSchema.parse(raw);
       const body = json(command);
+
       return transaction(db, () => {
         const old = db
           .prepare("SELECT body FROM commands WHERE id=?")
           .get(command.id) as Row | undefined;
+
         if (old) {
           if (old.body !== body)
             throw new Error(PersistenceErrorCode.COMMAND_CONFLICT);
+
           return false;
         }
+
         getTask(command.taskId);
         db.prepare(
           "INSERT INTO commands(id,task_id,body,state) VALUES(?,?,?,'pending')",
         ).run(command.id, command.taskId, body);
+
         return true;
       });
     },
@@ -44,6 +49,7 @@ export function createCommandQueue(
         db.prepare(
           "UPDATE commands SET state='running' WHERE id=? AND state='pending'",
         ).run(command.id);
+
         return command;
       });
     },

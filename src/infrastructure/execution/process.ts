@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { CommandSpec } from "../../domain/contracts";
 import type { ProcessResult } from "../../application/verification";
+
 export async function runProcess(
   command: CommandSpec,
   root: string,
@@ -31,11 +32,13 @@ export async function runProcess(
     CI: "1",
     NODE_ENV: process.env.NODE_ENV ?? "test",
   };
+
   for (const name of command.envNames) {
     if (/^(NODE_OPTIONS|LD_|DYLD_)/.test(name))
       throw new Error(ExecutionErrorCode.UNSAFE_ENVIRONMENT);
     if (process.env[name] !== undefined) env[name] = process.env[name];
   }
+
   const out = createWriteStream(stdoutPath, { mode: 0o600 });
   const err = createWriteStream(stderrPath, { mode: 0o600 });
   const child = spawn(command.executable, command.args, {
@@ -49,6 +52,7 @@ export async function runProcess(
   child.stderr.pipe(err);
   let timedOut = false;
   let killer: NodeJS.Timeout | undefined;
+
   const kill = (sig: NodeJS.Signals) => {
     if (child.pid)
       try {
@@ -57,6 +61,7 @@ export async function runProcess(
         if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
       }
   };
+
   const stop = () => {
     kill("SIGTERM");
     killer ??= setTimeout(
@@ -64,11 +69,13 @@ export async function runProcess(
       ExecutionLimits.PROCESS_KILL_GRACE_MS,
     );
   };
+
   signal.addEventListener("abort", stop, { once: true });
   const timer = setTimeout(() => {
     timedOut = true;
     stop();
   }, command.timeoutMs);
+
   try {
     const result = await new Promise<{
       exitCode: number | null;
@@ -87,6 +94,7 @@ export async function runProcess(
     );
     await Promise.all([finished(out), finished(err)]);
     kill("SIGKILL");
+
     return { ...result, stdoutPath, stderrPath, timedOut };
   } finally {
     clearTimeout(timer);

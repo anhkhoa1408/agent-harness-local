@@ -47,6 +47,7 @@ export function TaskPlan({
   const editable =
     task.stage === "plan" &&
     ["waiting_approval", "waiting_input"].includes(task.status);
+
   return plan ? (
     <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
       <h2>{plan.scope}</h2>
@@ -76,6 +77,7 @@ export function TaskPlan({
       <ol aria-label="Các bước thực hiện" className="space-y-4">
         {plan.steps.map((s) => {
           const [title, ...actions] = planSentences(s.description);
+
           return (
             <li key={s.id} className="min-w-0 rounded-lg border p-4 sm:p-5">
               <div className="flex items-start gap-3">

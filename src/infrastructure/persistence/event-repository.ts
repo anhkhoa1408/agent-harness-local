@@ -13,6 +13,7 @@ export function createEventRepository(db: DatabaseSync) {
       Date.now(),
     );
   }
+
   return {
     addEvent(taskId: string, type: string, data: unknown) {
       appendEvent(taskId, type, data);

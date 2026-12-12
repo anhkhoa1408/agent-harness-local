@@ -26,6 +26,7 @@ const input = {
 };
 test("duplicate control commands are consumed once and payload changes are rejected", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
     const c = {
@@ -50,6 +51,7 @@ test("duplicate control commands are consumed once and payload changes are rejec
 });
 test("stale update preserves state and does not append a false event", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
     store.updateTask(
@@ -89,6 +91,7 @@ test("task and running command survive restart for reconciliation", () => {
   first.nextCommand();
   first.close();
   const second = openStore(path);
+
   try {
     expect(second.getTask(task.id).title).toBe("Filter");
     expect(second.runningCommands()).toHaveLength(1);
@@ -100,6 +103,7 @@ test("task and running command survive restart for reconciliation", () => {
 });
 test("invalid state is rejected atomically and task identity cannot be overwritten", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
     expect(() =>

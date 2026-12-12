@@ -5,6 +5,7 @@ test("Browse fills the form and registers a real Git repository", async ({
   page,
 }) => {
   const repo = await createTempRepo({});
+
   try {
     await page.route("**/api/repositories/pick-folder", (route) =>
       route.fulfill({ json: { path: repo.root } }),

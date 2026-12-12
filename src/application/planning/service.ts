@@ -39,6 +39,7 @@ export class PlanService {
         throw new Error(ApplicationErrorCode.IMMUTABLE_PLAN);
       store.plans.put(key, plan);
       const errors = validatePlan(plan);
+
       return store.tasks.update(
         taskId,
         task.revision,
@@ -81,12 +82,14 @@ export class PlanService {
     const plan = this.validation.plan(
       store.plans.get(planKey(taskId, version)),
     );
+
     return { task, plan };
   }
   addPlanComment(taskId: string, raw: unknown) {
     const store = this.store;
 
     const input = this.validation.comment(raw);
+
     return store.atomic(() => {
       const { task, plan } = this.editablePlan(taskId, input.version);
       const targets = [
@@ -110,6 +113,7 @@ export class PlanService {
         {},
         { type: EventType.PLAN_COMMENTED, data: comment },
       );
+
       return comment;
     });
   }
@@ -117,10 +121,12 @@ export class PlanService {
     const store = this.store;
 
     const { version } = this.validation.revision(raw);
+
     return store.atomic(() => {
       const { task } = this.editablePlan(taskId, version);
       if (!this.planComments(taskId).some((c) => c.version === version))
         throw new Error(ApplicationErrorCode.PLAN_FEEDBACK_REQUIRED);
+
       return store.tasks.update(
         taskId,
         task.revision,

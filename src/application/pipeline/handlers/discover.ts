@@ -4,10 +4,12 @@ import { ApplicationErrorCode } from "../../constants/index";
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
 import { queuedStageResult } from "../stage-result";
+
 export function createDiscoverHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, repository, executor } = context;
+
   return async (task, signal) => {
     const repo = repository(task);
     const docs = await context.repositoryIO.sourceDocuments(repo);
@@ -28,6 +30,7 @@ export function createDiscoverHandler(
       profileKey(task.repositoryId, task.sourceCommit),
       profile,
     );
+
     return queuedStageResult(PipelineStage.ANALYZE, profile);
   };
 }

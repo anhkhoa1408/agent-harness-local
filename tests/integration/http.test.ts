@@ -5,6 +5,7 @@ import { bootstrapSession } from "../../src/bootstrap/session";
 import { taskFixture } from "../support/task-fixture";
 test("local bootstrap, CSRF, hostile origins, stale commands and artifact traversal", async () => {
   const store = openStore(":memory:");
+
   try {
     const handle = createHttpHandler(store, "/tmp/harness-http", async () => [
       { id: "gpt-6-astra", efforts: ["high"], isDefault: false },
@@ -169,6 +170,7 @@ test("OAuth endpoints require local session and CSRF before starting or cancelli
     }),
     start: async () => {
       starts++;
+
       return {
         status: "starting" as const,
         authorizationUrl: null,
@@ -177,6 +179,7 @@ test("OAuth endpoints require local session and CSRF before starting or cancelli
     },
     cancel: async () => {
       cancels++;
+
       return {
         status: "signed_out" as const,
         authorizationUrl: null,
@@ -184,6 +187,7 @@ test("OAuth endpoints require local session and CSRF before starting or cancelli
       };
     },
   };
+
   try {
     const handle = createHttpHandler(
       store,

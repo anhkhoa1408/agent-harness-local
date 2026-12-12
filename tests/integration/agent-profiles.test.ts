@@ -35,6 +35,7 @@ test("stack selection uses manifest evidence and unknown stacks stay generic", (
 });
 test("stage profiles are pinned, hashed, scoped and contain no Claude frontmatter", async () => {
   const root = await mkdtemp(join(tmpdir(), "agent-profiles-"));
+
   try {
     await writeFile(
       join(root, "package.json"),
@@ -46,11 +47,13 @@ test("stage profiles are pinned, hashed, scoped and contain no Claude frontmatte
     expect(impl.map((f) => f.id)).toContain("agent:voltagent/nextjs-developer");
     expect(impl.map((f) => f.id)).toContain("agent:ecc/tdd-guide");
     expect(impl.map((f) => f.id)).not.toContain("agent:ecc/e2e-runner");
+
     for (const f of [...plan, ...impl]) {
       expect(f.sha256).toBe(contentHash(f.content));
       expect(f.path).toMatch(/github.com.*blob\/[a-f0-9]{40}/);
       expect(f.content).not.toContain("model: sonnet");
     }
+
     expect((await agentProfiles("review", root)).map((f) => f.id)).toEqual([
       "agent:ecc/code-reviewer",
     ]);

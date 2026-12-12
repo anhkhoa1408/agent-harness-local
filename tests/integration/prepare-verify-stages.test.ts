@@ -20,6 +20,7 @@ import type {
 
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=";
+
 async function fixture(ui = false, pass = true) {
   const f = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "stage-gates-"));
@@ -114,6 +115,7 @@ async function fixture(ui = false, pass = true) {
             },
           ],
         };
+
       return {
         threadId: "parent",
         turnId: "turn",
@@ -128,6 +130,7 @@ async function fixture(ui = false, pass = true) {
       };
     },
   };
+
   return {
     f,
     dir,
@@ -150,6 +153,7 @@ async function fixture(ui = false, pass = true) {
 
 test("verify without selected UI screenshots stays runner-only", async () => {
   const f = await fixture();
+
   try {
     expect(
       await f.handlers.verify(f.task, new AbortController().signal),
@@ -164,6 +168,7 @@ test.each(["missing", "malformed"])(
   "a failed test command with %s JUnit goes to repair and preserves stderr",
   async (report) => {
     const f = await fixture();
+
     try {
       f.store.putRecord("plan", `${f.task.id}:1`, {
         ...f.plan,
@@ -196,6 +201,7 @@ test.each(["missing", "malformed"])(
 
 test("a successful command without required JUnit stays blocked", async () => {
   const f = await fixture();
+
   try {
     f.store.putRecord("plan", `${f.task.id}:1`, {
       ...f.plan,
@@ -217,6 +223,7 @@ test("a successful command without required JUnit stays blocked", async () => {
 
 test("an optional blocked check does not prevent a required failed check from being repaired", async () => {
   const f = await fixture(false, false);
+
   try {
     f.store.putRecord("plan", `${f.task.id}:1`, {
       ...f.plan,
@@ -242,6 +249,7 @@ test("an optional blocked check does not prevent a required failed check from be
 
 test("UI verify makes one read-only compact image assignment and routes visual failure to repair", async () => {
   const f = await fixture(true);
+
   try {
     const result = await f.handlers.verify(
       f.task,
@@ -280,6 +288,7 @@ test("UI verify makes one read-only compact image assignment and routes visual f
 
 test("E2E failure avoids image AI and missing screenshot blocks handoff", async () => {
   const f = await fixture(true, false);
+
   try {
     expect(
       await f.handlers.verify(
@@ -310,6 +319,7 @@ test("E2E failure avoids image AI and missing screenshot blocks handoff", async 
 test("prepare synchronizes origin, invalidates old plan and retries with the same worktree after new approval", async () => {
   const f = await fixture();
   const origin = await createTempRepo({ "app.js": "source" });
+
   try {
     // Use the source repository as the local origin so histories match exactly.
     await gitText(f.f.root, ["remote", "add", "origin", origin.root]);
@@ -351,6 +361,7 @@ test("prepare synchronizes origin, invalidates old plan and retries with the sam
 
 test("delivery excludes generated screenshots from source diff but rechecks frozen image hashes", async () => {
   const f = await fixture(true);
+
   try {
     await f.handlers.verify(f.task, new AbortController().signal);
     const checks = f.store.getRecord(
@@ -381,6 +392,7 @@ test("delivery excludes generated screenshots from source diff but rechecks froz
 test("prepare dispatches conflict resolution with repair model under prepare attempt, without spending repair rounds", async () => {
   const f = await fixture();
   const origin = await createTempRepo({ "app.js": "source" });
+
   try {
     await gitText(f.f.root, ["remote", "add", "origin", origin.root]);
     await gitText(origin.root, ["fetch", f.f.root, "main"]);

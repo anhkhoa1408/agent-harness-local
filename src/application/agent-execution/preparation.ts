@@ -22,10 +22,12 @@ export interface PacketPort {
   path(artifacts: string, attemptId: string): string;
   write(path: string, value: unknown): Promise<void>;
 }
+
 // Liquid/Shopify theme tasks load the theme performance rules.
 export function mentionsShopifyTheme(requirement: string) {
   return /\b(liquid|shopify)\b/i.test(requirement);
 }
+
 export type AgentContext = {
   store: ApplicationStore;
   artifacts(task: Task): string;
@@ -82,6 +84,7 @@ export class ContextPreparation {
     const path = await this.io.save(bundle, artifacts(task));
     const id = `${task.id}-${bundle.hash}`;
     store.artifacts.put(id, { id, taskId: task.id, path, type: "context" });
+
     return bundle;
   }
 }

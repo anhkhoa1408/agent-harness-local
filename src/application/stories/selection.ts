@@ -59,6 +59,7 @@ export function approveStorySelection(
     const ordered = selectedStories(plan, selection);
     const old = stories.getExecution(task.id);
     const runs = stories.listStoryRuns(task.id);
+
     if (old && started(runs)) {
       if (
         old.selection.mode !== selection.mode ||
@@ -68,7 +69,9 @@ export function approveStorySelection(
         throw new Error(ApplicationErrorCode.STORY_SELECTION_LOCKED);
       stories.validateStoryReplan(task, plan);
     }
+
     const retain = !!old && started(runs);
+
     for (const story of ordered) {
       const prior = retain
         ? runs.find((r) => r.storyId === story.id)
@@ -85,6 +88,7 @@ export function approveStorySelection(
       run.planVersion = plan.version;
       store.storyRuns.put(storyKey(run), run);
     }
+
     const active = ordered.find(
       (s) =>
         !runs.some(

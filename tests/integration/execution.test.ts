@@ -17,6 +17,7 @@ import { fingerprintWorktree } from "../../src/infrastructure/repositories/finge
 import { gitText } from "../../src/infrastructure/repositories/inspect";
 test("fingerprint survives staging and committing a deletion or rename", async () => {
   const f = await createTempRepo({ "old.js": "original", "gone.js": "delete" });
+
   try {
     const base = await gitText(f.root, ["rev-parse", "HEAD"]);
     await rm(join(f.root, "gone.js"));
@@ -39,6 +40,7 @@ test("isolates dirty source, retries same worktree, fingerprints untracked and i
       ".gitignore": "build/\n",
     }),
     dir = await mkdtemp(join(tmpdir(), "worktrees"));
+
   try {
     const repo = await inspectRepository(f.root, "main", null);
     await writeFile(join(f.root, "app.js"), "dirty");
@@ -77,6 +79,7 @@ test("argv spaces survive and abort terminates process group; legacy test never 
       "legacy.test.cjs": "throw Error('legacy fails')",
     }),
     dir = await mkdtemp(join(tmpdir(), "logs"));
+
   try {
     const spec = planFixture().checks[0];
     const result = await runProcess(
@@ -133,6 +136,7 @@ test("argv spaces survive and abort terminates process group; legacy test never 
 test("each feature owns a different worktree while retries preserve its edits", async () => {
   const fixture = await createTempRepo({ "app.js": "original" });
   const dir = await mkdtemp(join(tmpdir(), "feature-worktrees-"));
+
   try {
     const repo = await inspectRepository(fixture.root, "main", null);
     const a = taskFixture({

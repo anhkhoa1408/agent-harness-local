@@ -2,6 +2,7 @@ import { CheckStatus } from "./constants/check-status";
 import type { CheckSpec } from "./contracts";
 import type { CheckResult } from "./evidence";
 type Counts = { executed: number | null; failed: number; skipped: number };
+
 export function evaluateCheck(
   spec: CheckSpec,
   e: Counts & {
@@ -18,5 +19,6 @@ export function evaluateCheck(
     return e.successMatched ? CheckStatus.PASSED : CheckStatus.BLOCKED;
   if (e.executed < spec.minimumTests || e.skipped > 0)
     return CheckStatus.BLOCKED;
+
   return CheckStatus.PASSED;
 }

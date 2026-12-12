@@ -6,6 +6,7 @@ import type { ApplicationStore } from "../ports";
 import type { Attempt } from "../pipeline-contracts";
 
 import { workerEvent as event } from "./events";
+
 export function restoreInterruptedTasks(
   store: ApplicationStore,
   bootId: string | null,
@@ -41,6 +42,7 @@ export function restoreInterruptedTasks(
         event(EventType.RECOVERY_REQUIRED),
       );
     });
+
   for (const record of store.exclusions.list() as {
     taskId: string;
     bootId: string | null;
@@ -65,6 +67,7 @@ export function restoreInterruptedTasks(
           );
       });
   }
+
   for (const command of store.commands.running())
     store.commands.finish(command.id, {
       error: "interrupted_command_check_state",

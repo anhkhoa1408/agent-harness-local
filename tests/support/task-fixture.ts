@@ -1,4 +1,5 @@
 import { aiStages, type Task, type Plan } from "../../src/domain/contracts";
+
 export function taskFixture(patch: Partial<Task> = {}): Task {
   return {
     id: "task",
@@ -32,6 +33,7 @@ export function taskFixture(patch: Partial<Task> = {}): Task {
     ...patch,
   };
 }
+
 export function planFixture(patch: Partial<Plan> = {}): Plan {
   return {
     taskId: "task",

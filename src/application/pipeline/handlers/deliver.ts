@@ -10,10 +10,13 @@ export function createDeliverHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, planOf, storyService } = context;
+
   return async (task, signal) => {
     const e = storyService.getExecution(task.id);
+
     if (e?.selection.mode === StoryMode.SHARED_PR) {
       storyService.assertEvidence(task);
+
       if (!e.aggregate) {
         const checkpoint = await createStoryCheckpoint(
           store,
@@ -24,9 +27,11 @@ export function createDeliverHandler(
           storyService.getCheckpointContext(task),
         );
         signal.throwIfAborted();
+
         return storyService.completeSharedStory(task, checkpoint);
       }
     }
+
     await storyService.assertSharedHead(task, true);
     const delivery = await createDelivery(
       store,
@@ -45,6 +50,7 @@ export function createDeliverHandler(
         : {},
     )(task, signal);
     store.deliveries.put(task.id, delivery);
+
     return {
       stage: PipelineStage.DELIVER,
       status: TaskStatus.COMPLETED,

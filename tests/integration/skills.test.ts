@@ -16,6 +16,7 @@ import {
 } from "../../src/infrastructure/context/skills";
 test("snapshots remain unchanged after bundled skill edits and include scoped nested rules", async () => {
   const root = await mkdtemp(join(tmpdir(), "harness-skills-"));
+
   try {
     await cp("agents", join(root, "agents"), { recursive: true });
     await cp("skills/context-mode", join(root, "skills/context-mode"), {
@@ -80,6 +81,7 @@ test("snapshots remain unchanged after bundled skill edits and include scoped ne
 });
 test("missing required skill and conditional Lighthouse rule block instead of disappearing", async () => {
   const root = await mkdtemp(join(tmpdir(), "harness-rules-"));
+
   try {
     await cp("agents", join(root, "agents"), { recursive: true });
     await cp("skills/context-mode", join(root, "skills/context-mode"), {

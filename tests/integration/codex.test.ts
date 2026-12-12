@@ -2,6 +2,7 @@ import { test, expect, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import { JsonRpc, type RpcMessage } from "../../src/infrastructure/codex/rpc";
 import { CodexClient } from "../../src/infrastructure/codex/client";
+
 function fixture() {
   const input = new PassThrough(),
     output = new PassThrough();
@@ -14,12 +15,15 @@ function fixture() {
         .map((x) => JSON.parse(x)),
     ),
   );
+
   return { rpc: new JsonRpc(output, input), sent, output, input };
 }
+
 test("lost turn-start response retains unknown writer exclusion", async () => {
   vi.useFakeTimers();
   const f = fixture(),
     client = new CodexClient(f.rpc);
+
   try {
     f.input.on("data", (chunk) => {
       const m = JSON.parse(String(chunk));
@@ -225,6 +229,7 @@ test.each(["manual", "auto"] as const)(
           );
         }, 1);
     });
+
     try {
       for (const write of [false, true]) {
         for (const threadId of [undefined, "t"]) {

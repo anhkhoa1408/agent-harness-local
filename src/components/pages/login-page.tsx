@@ -17,9 +17,11 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
+
     const load = async () => {
       try {
         const result = await api<LoginState>("codex-auth");
+
         if (active) {
           setLogin(result);
           setPopupOpen(!!popup.current && !popup.current.closed);
@@ -29,8 +31,10 @@ export function LoginPage() {
           setError("Không thể kiểm tra đăng nhập. Thử tải lại trang.");
       }
     };
+
     void load();
     const timer = setInterval(load, 1500);
+
     return () => {
       active = false;
       clearInterval(timer);
@@ -46,6 +50,7 @@ export function LoginPage() {
       redirected.current = true;
       popup.current.location.href = login.authorizationUrl;
     }
+
     if (
       login?.status === "authenticated" ||
       login?.status === "error" ||
@@ -54,6 +59,7 @@ export function LoginPage() {
       popup.current?.close();
     if (login?.status === "authenticated") router.replace("/");
   }, [login, router]);
+
   async function start() {
     setBusy(true);
     setError("");
@@ -64,6 +70,7 @@ export function LoginPage() {
       "width=700,height=800",
     );
     setPopupOpen(!!popup.current && !popup.current.closed);
+
     try {
       setLogin(await api<LoginState>("codex-auth", "POST"));
     } catch {
@@ -73,7 +80,9 @@ export function LoginPage() {
       setBusy(false);
     }
   }
+
   const pending = login?.status === "starting" || login?.status === "waiting";
+
   return (
     <AuthLayout>
       <Button

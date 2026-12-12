@@ -41,6 +41,7 @@ export function processTaskControl(
           payload: {},
         });
     }
+
     if (active?.taskId === task.id) {
       active.stop =
         c.kind === "pause" ? TaskStatus.PAUSED : TaskStatus.CANCELLED;
@@ -56,6 +57,7 @@ export function processTaskControl(
         },
         event(`task.${c.kind}`),
       );
+
     if (!active || active.taskId !== task.id) {
       const run = storyService
         .listStoryRuns(task.featureId ?? task.id)

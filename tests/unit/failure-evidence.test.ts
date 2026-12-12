@@ -6,6 +6,7 @@ import { failureEvidence } from "../../src/infrastructure/execution/failure-evid
 
 test("repair receives only failing checks and bounded tails of logs, preserving image pointers", async () => {
   const dir = await mkdtemp(join(tmpdir(), "failure-evidence-"));
+
   try {
     const log = join(dir, "test.log");
     await writeFile(log, "x".repeat(100000) + "specific assertion failed");

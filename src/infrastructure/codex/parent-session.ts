@@ -75,6 +75,7 @@ export class ParentAgentSession {
     const previous = new Set(
       (await listDescendantThreads(rpc, threadId)).map((t) => t.id),
     );
+
     for (const id of previous) {
       const read = await preflightRequest(CodexRpcMethod.THREAD_READ, {
         threadId: id,
@@ -87,7 +88,9 @@ export class ParentAgentSession {
       )
         throw new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
     }
+
     if (signal.aborted) throw new Error("interrupted");
+
     if (input.threadId) {
       // Rejoining a loaded thread can retain its existing permissions despite resume overrides.
       await preflightRequest(CodexRpcMethod.THREAD_SETTINGS_UPDATE, {
@@ -116,6 +119,7 @@ export class ParentAgentSession {
       const deadline =
         Date.now() + CodexLimits.AGENT_SETTINGS_SETTLE_TIMEOUT_MS;
       let delay = CodexLimits.ROLLOUT_INITIAL_RETRY_DELAY_MS;
+
       for (;;) {
         if (signal.aborted) throw new Error("interrupted");
         response = await preflightRequest(CodexRpcMethod.THREAD_RESUME, {
@@ -132,11 +136,13 @@ export class ParentAgentSession {
         delay = await waitForRetry(delay, deadline);
       }
     }
+
     if (!matchesAgentSettings(response, input, false))
       throw new Error(CodexErrorCode.SUBAGENT_CAPABILITY_UNAVAILABLE);
     if (signal.aborted) throw new Error("interrupted");
     const assignment = stageAssignment(input);
     const receiptSchema = parentReceiptSchema(input);
+
     return { threadId, response, previous, assignment, receiptSchema };
   }
 }

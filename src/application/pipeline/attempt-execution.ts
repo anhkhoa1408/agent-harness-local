@@ -20,6 +20,7 @@ import type {
   ActiveStageAttempt,
 } from "../pipeline-contracts";
 import { workerEvent as event } from "./events";
+
 export async function executeStageAttempt(
   store: ApplicationStore,
   handlers: Handlers,

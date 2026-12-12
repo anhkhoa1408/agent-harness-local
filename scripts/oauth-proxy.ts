@@ -20,8 +20,10 @@ export function createOAuthProxy(targetPort = 1455) {
     upstream.on("error", () => {
       if (outgoing.headersSent) {
         outgoing.destroy();
+
         return;
       }
+
       outgoing.writeHead(410, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",

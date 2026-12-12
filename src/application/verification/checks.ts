@@ -7,6 +7,7 @@ import type { Task, Plan } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
 import { evaluateCheck } from "../../domain/check-evidence";
 import type { VerificationPort } from "./ports";
+
 export async function runChecks(
   task: Task,
   plan: Plan,
@@ -19,15 +20,18 @@ export async function runChecks(
   const excluded = evidenceExclusions(plan);
   const fingerprint = await io.fingerprint(root, excluded, task.sourceCommit);
   const results: CheckResult[] = [];
+
   for (const spec of plan.checks) {
     signal.throwIfAborted();
     let evidencePath = "";
     let stderrPath: string | undefined;
     let commandFailed = false;
     let exitCode: number | null = null;
+
     try {
       await io.clearScreenshots(root, plan, spec.id);
       let report: string | null = null;
+
       if (spec.reportPath) {
         report = await io.reportPath(root, spec.reportPath);
         const tracked = await io.isTracked(root, spec.reportPath);
@@ -35,6 +39,7 @@ export async function runChecks(
           throw new Error(ApplicationErrorCode.REPORT_OVERWRITES_SOURCE);
         await io.remove(report);
       }
+
       const run = await io.runProcess(spec, root, artifacts, signal);
       evidencePath = run.stdoutPath;
       stderrPath = run.stderrPath;
@@ -76,11 +81,13 @@ export async function runChecks(
       });
     }
   }
+
   if ((await io.fingerprint(root, excluded, task.sourceCommit)) !== fingerprint)
     return results.map((r) => ({
       ...r,
       status: CheckStatus.BLOCKED,
       reason: TaskReason.SOURCE_CHANGED_DURING_TESTS,
     }));
+
   return results;
 }

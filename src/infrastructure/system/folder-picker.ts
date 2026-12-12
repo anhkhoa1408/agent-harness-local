@@ -21,15 +21,18 @@ export function createFolderPicker(
     }),
 ) {
   let busy = false;
+
   return async (): Promise<string | null> => {
     if (platform !== "darwin")
       throw new Error(ApplicationErrorCode.FOLDER_PICKER_UNSUPPORTED);
     if (busy) throw new Error(ApplicationErrorCode.FOLDER_PICKER_BUSY);
     busy = true;
+
     try {
       const { stdout } = await run();
       const path = stdout.replace(/\r?\n$/, "");
       if (!path) return null;
+
       return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
     } catch {
       throw new Error(ApplicationErrorCode.FOLDER_PICKER_FAILED);

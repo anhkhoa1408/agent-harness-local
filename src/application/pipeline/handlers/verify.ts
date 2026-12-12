@@ -11,11 +11,13 @@ import { canImplement } from "../../../domain/transitions";
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
 import { queuedStageResult } from "../stage-result";
+
 export function createVerifyHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, artifacts, planOf, fingerprint, storyService, executor } =
     context;
+
   return async (task, signal) => {
     const plan = planOf(task);
     if (!canImplement(task, plan))
@@ -42,6 +44,7 @@ export function createVerifyHandler(
         s.required &&
         !checks.some((c) => c.id === s.id && c.status === CheckStatus.PASSED),
     );
+
     if (failures.length) {
       const blocked = checks.find(
         (c) =>
@@ -55,10 +58,13 @@ export function createVerifyHandler(
           reason: blocked.reason ?? "test_blocked",
           output: checks,
         };
+
       return queuedStageResult(PipelineStage.REPAIR, checks);
     }
+
     if (plan.uiVerification) {
       let images;
+
       try {
         images = await context.verificationIO.collectScreenshots(
           task,
@@ -74,6 +80,7 @@ export function createVerifyHandler(
           output: checks,
         };
       }
+
       const before = await fingerprint(task, plan);
       if (checks.some((c) => c.fingerprint !== before))
         throw new Error(ApplicationErrorCode.SOURCE_CHANGED_BEFORE_UI_VERIFY);
@@ -101,6 +108,7 @@ export function createVerifyHandler(
       if ((await fingerprint(task, plan)) !== before)
         throw new Error(ApplicationErrorCode.SOURCE_CHANGED_DURING_UI_VERIFY);
       store.checks.put(task.id, checks);
+
       for (const check of checks.filter((c) => c.id.startsWith("ui:"))) {
         for (const [index, image] of (check.imageEvidence ?? []).entries())
           store.artifacts.put(`${task.id}-${check.id}-${index}-${before}`, {
@@ -110,6 +118,7 @@ export function createVerifyHandler(
             type: "screenshot",
           });
       }
+
       if (
         checks.some(
           (c) => c.id.startsWith("ui:") && c.status !== CheckStatus.PASSED,
@@ -118,6 +127,7 @@ export function createVerifyHandler(
         return queuedStageResult(PipelineStage.REPAIR, checks);
       }
     }
+
     return queuedStageResult(PipelineStage.REVIEW, checks);
   };
 }

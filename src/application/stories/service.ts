@@ -36,6 +36,7 @@ export class StoryService {
     const store = this.store;
 
     const execution = this.getExecution(id);
+
     return (store.storyRuns.list() as StoryRun[]).filter(
       (r) =>
         r.featureId === id &&
@@ -57,6 +58,7 @@ export class StoryService {
   }
   getEffectiveTask(task: Task): Task {
     const e = this.getExecution(task.id);
+
     return e?.selection.mode === StoryMode.SHARED_PR
       ? {
           ...task,
@@ -77,6 +79,7 @@ export class StoryService {
       e.selection.mode !== StoryMode.SHARED_PR
     )
       return plan;
+
     return e.aggregate
       ? projectSelectedPlan(plan, e.selection)
       : projectStoryPlan(plan, e.activeStoryId!, e.baselineCommit);
@@ -136,6 +139,7 @@ export class StoryService {
       !execution.activeStoryId
     )
       throw new Error(ApplicationErrorCode.STORY_CHECKPOINT_UNAVAILABLE);
+
     return {
       plan: this.getExecutionPlan(task),
       storyId: execution.activeStoryId,

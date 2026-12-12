@@ -5,6 +5,7 @@ import type { StageHandler } from "../../pipeline-contracts";
 
 export function createPlanHandler(context: StageHandlerContext): StageHandler {
   const { store, planOf, stageTask, planService, executor } = context;
+
   return async (task, signal) => {
     const output = await executor.executeAgentStage(
       task,
@@ -31,6 +32,7 @@ export function createPlanHandler(context: StageHandlerContext): StageHandler {
     );
     const plan = context.validation.planOutput(output);
     const saved = planService.savePlan(task.id, plan);
+
     return {
       stage: saved.stage,
       status: saved.status,

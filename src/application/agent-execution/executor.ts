@@ -140,6 +140,7 @@ export class StageAgentExecutor {
       this.runtime,
       this.supportsApproval,
     );
+
     try {
       approvals.start();
       const run = await client.runDelegatedStage(
@@ -191,6 +192,7 @@ export class StageAgentExecutor {
         state: "stopped",
         usage: run.usage,
       });
+
       return schema.parse(run.result);
     } catch (error) {
       runtime({

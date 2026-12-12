@@ -3,6 +3,7 @@ import { mkdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository, Task } from "../../domain/contracts";
 import { gitText } from "./inspect";
+
 export async function prepareWorktree(
   repo: Repository,
   task: Task,
@@ -19,6 +20,7 @@ export async function prepareWorktree(
     branch: task.branch,
     path,
   };
+
   try {
     const old = JSON.parse(await readFile(intentPath, "utf8"));
     if (
@@ -51,10 +53,12 @@ export async function prepareWorktree(
       mode: 0o600,
     });
   }
+
   const listing = await gitText(repo.root, ["worktree", "list", "--porcelain"]);
   const record = listing
     .split("\n\n")
     .find((x) => x.split("\n")[0] === `worktree ${path}`);
+
   if (record) {
     if (!record.includes(`branch refs/heads/${task.branch}`))
       throw new Error(RepositoriesErrorCode.WORKTREE_COLLISION);
@@ -64,8 +68,10 @@ export async function prepareWorktree(
       task.sourceCommit,
       "HEAD",
     ]);
+
     return path;
   }
+
   await gitText(repo.root, [
     "rev-parse",
     "--verify",
@@ -79,5 +85,6 @@ export async function prepareWorktree(
     path,
     task.sourceCommit,
   ]);
+
   return path;
 }

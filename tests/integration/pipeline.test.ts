@@ -26,6 +26,7 @@ test.each(["manual", "auto"] as const)(
     const stop = new AbortController(),
       calls: AgentInput[] = [];
     let running: Promise<void> | undefined;
+
     try {
       const repo = await inspectRepository(f.root, "main", null);
       store.putRecord("repository", repo.id, repo);
@@ -64,6 +65,7 @@ test.each(["manual", "auto"] as const)(
             type: "started",
             data: { threadId: parentId, turnId: `turn-${calls.length}` },
           });
+
           if (stage === "discover" && executionMode === "auto") {
             onEvent({
               type: "approval",
@@ -74,7 +76,9 @@ test.each(["manual", "auto"] as const)(
               },
             });
           }
+
           let result: unknown;
+
           if (stage === "discover")
             result = {
               repositoryId: repo.id,
@@ -99,12 +103,14 @@ test.each(["manual", "auto"] as const)(
               input.outputSchema,
             );
             const context = JSON.parse(input.prompt);
+
             if (context.version === 2) {
               expect(context.previousPlan.version).toBe(1);
               expect(context.feedback).toMatchObject([
                 { text: "Reuse existing module", target: "step:one" },
               ]);
             }
+
             result = planFixture({
               uiVerification: null,
               version: context.version,
@@ -135,6 +141,7 @@ test.each(["manual", "auto"] as const)(
               });
               expect(store.listRecords("approval")).toHaveLength(0);
             }
+
             await writeFile(
               join(input.cwd, "app.cjs"),
               `module.exports=${stage === "implement" ? 1 : 2}`,
@@ -153,6 +160,7 @@ test.each(["manual", "auto"] as const)(
               verdict: "pass",
             };
           }
+
           return {
             threadId: parentId,
             turnId: "turn",
@@ -172,13 +180,16 @@ test.each(["manual", "auto"] as const)(
         (s) => createHandlers(s, fake, dir),
         stop.signal,
       );
+
       const wait = async (predicate: () => boolean) => {
         for (let i = 0; i < 200 && !predicate(); i++)
           await new Promise((r) => setTimeout(r, 20));
         expect(predicate()).toBe(true);
       };
+
       await wait(() => store.getTask(task.id).status === "waiting_approval");
       expect(calls.some((c) => c.write)).toBe(false);
+
       if (executionMode === "auto") {
         expect(fake.respondToApproval).toHaveBeenCalledWith(
           "discovery-approval",
@@ -192,6 +203,7 @@ test.each(["manual", "auto"] as const)(
             .some((e) => e.type === "approval.auto_declined"),
         ).toBe(true);
       }
+
       store.enqueue({
         id: "comment",
         taskId: task.id,
@@ -259,11 +271,13 @@ test.each(["manual", "auto"] as const)(
         model: "medium",
         effort: "medium",
       });
+
       for (const call of calls) {
         expect(call.executionMode).toBe(executionMode);
         const isPlan = call.instructions.includes("stage: plan");
         expect(call.model.effort).toBe(isPlan ? "high" : "medium");
       }
+
       const implementation = calls.find((c) =>
         c.instructions.includes("stage: implement"),
       )!;

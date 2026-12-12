@@ -3,6 +3,7 @@ import { DomainErrorCode } from "./constants/domain-error-code";
 import { validateStories } from "./stories";
 import { type Plan, type Task, type Review } from "./contracts";
 import type { CheckResult } from "./evidence";
+
 export function validatePlan(plan: Plan): string[] {
   const errors: string[] = validateStories(plan);
   if (plan.unresolved.length) errors.push("unresolved_questions");
@@ -19,6 +20,7 @@ export function validatePlan(plan: Plan): string[] {
       )
     )
       errors.push(`missing_evidence:${criterion.id}`);
+
   for (const check of plan.checks) {
     if (check.id.startsWith("ui:"))
       errors.push(`reserved_check_id:${check.id}`);
@@ -33,6 +35,7 @@ export function validatePlan(plan: Plan): string[] {
     if (check.reportFormat === "junit" && !check.reportPath)
       errors.push(`missing_report:${check.id}`);
   }
+
   const screenshots = plan.uiVerification?.screenshots ?? [];
   if (
     new Set(screenshots.map((s) => s.id)).size !== screenshots.length ||
@@ -43,6 +46,7 @@ export function validatePlan(plan: Plan): string[] {
     !path.startsWith("/") &&
     !path.includes("\\") &&
     !path.split("/").some((p) => p === ".." || p === "." || !p);
+
   for (const shot of screenshots) {
     if (
       !plan.checks.some(
@@ -70,27 +74,37 @@ export function validatePlan(plan: Plan): string[] {
     )
       errors.push(`ui_path:${shot.id}`);
   }
+
   const visited = new Set<string>();
   const active = new Set<string>();
+
   function visit(id: string) {
     if (active.has(id)) {
       errors.push("dependency_cycle");
+
       return;
     }
+
     if (visited.has(id)) return;
     const step = plan.steps.find((s) => s.id === id);
+
     if (!step) {
       errors.push(`unknown_dependency:${id}`);
+
       return;
     }
+
     active.add(id);
     step.dependsOn.forEach(visit);
     active.delete(id);
     visited.add(id);
   }
+
   plan.steps.forEach((s) => visit(s.id));
+
   return [...new Set(errors)];
 }
+
 export function acceptanceErrors(
   task: Task,
   plan: Plan,
@@ -119,6 +133,7 @@ export function acceptanceErrors(
     )
   )
     errors.push("unresolved_findings");
+
   for (const spec of plan.checks.filter((c) => c.required)) {
     const matching = checks.filter((c) => c.id === spec.id);
     if (
@@ -134,6 +149,7 @@ export function acceptanceErrors(
     )
       errors.push(`required_check:${spec.id}`);
   }
+
   for (const criterion of plan.criteria) {
     const matches = review.criteria.filter((c) => c.id === criterion.id);
     if (
@@ -142,6 +158,7 @@ export function acceptanceErrors(
     )
       errors.push(`criterion:${criterion.id}`);
   }
+
   for (const shot of plan.uiVerification?.screenshots ?? []) {
     const matching = checks.filter((c) => c.id === `ui:${shot.id}`);
     if (
@@ -158,5 +175,6 @@ export function acceptanceErrors(
     )
       errors.push(`required_ui:${shot.id}`);
   }
+
   return errors;
 }

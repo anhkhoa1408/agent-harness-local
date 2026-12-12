@@ -39,6 +39,7 @@ test("visual reviewer receives an explicit boundary for behavior that static ima
   const f = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-review-scope-"));
   const store = openStore(":memory:");
+
   try {
     const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
     const task = taskFixture({
@@ -86,6 +87,7 @@ test("visual reviewer receives an explicit boundary for behavior that static ima
           context: { instruction: string },
         ) {
           instruction = context.instruction;
+
           return {
             screenshots: [
               {
@@ -147,6 +149,7 @@ test("UI plan requires a mandatory E2E producer, valid criteria and distinct bou
 test("runner deletes stale screenshot; producer must create fresh PNG and visual evidence survives cleanup", async () => {
   const f = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-evidence-"));
+
   try {
     const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
     const task = taskFixture({ worktree: f.root, sourceCommit });
@@ -197,6 +200,7 @@ test("runner deletes stale screenshot; producer must create fresh PNG and visual
 test("visual gate refuses omitted verdicts and delivery cannot accept missing or stale UI evidence", async () => {
   const f = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-gate-"));
+
   try {
     const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
     const task = taskFixture({

@@ -1,6 +1,8 @@
 import { planFixture } from "./task-fixture";
+
 export function storiesPlan() {
   const p = planFixture();
+
   return {
     ...p,
     criteria: [

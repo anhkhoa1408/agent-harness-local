@@ -18,6 +18,7 @@ export function createRepositoryRegistry(db: DatabaseSync) {
             "SELECT id,body FROM tasks WHERE json_extract(body,'$.repositoryId')=?",
           )
           .all(repositoryId) as { id: string; body: string }[];
+
         for (const task of tasks) {
           const state = JSON.parse(task.body);
           const latestAttempt = db
@@ -42,6 +43,7 @@ export function createRepositoryRegistry(db: DatabaseSync) {
           )
             throw new Error(ApplicationErrorCode.REPOSITORY_BUSY);
         }
+
         for (const { id } of tasks) {
           db.prepare("DELETE FROM events WHERE task_id=?").run(id);
           db.prepare("DELETE FROM commands WHERE task_id=?").run(id);
@@ -51,12 +53,14 @@ export function createRepositoryRegistry(db: DatabaseSync) {
           ).run(id, id, id, id, id);
           db.prepare("DELETE FROM tasks WHERE id=?").run(id);
         }
+
         db.prepare(
           "DELETE FROM records WHERE kind='profile' AND (json_extract(body,'$.repositoryId')=? OR substr(id,1,length(?)+1)=? || ':')",
         ).run(repositoryId, repositoryId, repositoryId);
         db.prepare("DELETE FROM records WHERE kind='repository' AND id=?").run(
           repositoryId,
         );
+
         return tasks.map((task) => task.id);
       });
     },

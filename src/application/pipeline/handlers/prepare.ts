@@ -16,6 +16,7 @@ import {
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
 import { queuedStageResult } from "../stage-result";
+
 export function createPrepareHandler(
   context: StageHandlerContext,
 ): StageHandler {
@@ -28,8 +29,10 @@ export function createPrepareHandler(
     storyService,
     executor,
   } = context;
+
   return async (task, signal) => {
     const e = storyService.getExecution(task.id);
+
     if (e?.selection.mode === StoryMode.SEPARATE_PR) {
       const approvedPlan = context.validation.plan(
         store.plans.get(planKey(task.id, task.planVersion)),
@@ -40,6 +43,7 @@ export function createPrepareHandler(
       )
         throw new Error(DomainErrorCode.PLAN_NOT_APPROVED);
       const child = await storyService.prepareSeparateStory(task, signal);
+
       return {
         stage: PipelineStage.PREPARE,
         status: TaskStatus.BLOCKED,
@@ -47,6 +51,7 @@ export function createPrepareHandler(
         output: child,
       } as const;
     }
+
     await executor.freezeTaskBundles(task);
     const effective = storyService.getEffectiveTask(task);
     const plan = planOf(effective);
@@ -103,6 +108,7 @@ export function createPrepareHandler(
           },
         );
     store.preparations.put(task.id, { path, ...sync });
+
     if (sync.sourceCommit !== task.sourceCommit) {
       const current = store.tasks.get(task.id);
       store.atomic(() => {
@@ -126,13 +132,16 @@ export function createPrepareHandler(
           },
         );
       });
+
       return queuedStageResult(PipelineStage.DISCOVER, { path, ...sync });
     }
+
     const scoped = await context.contextIO.rules(
       path,
       plan.steps.flatMap((s) => s.files),
       mentionsShopifyTheme(task.requirement),
     );
+
     for (const stage of [
       PipelineStage.IMPLEMENT,
       PipelineStage.REPAIR,
@@ -178,6 +187,7 @@ export function createPrepareHandler(
         type: "context",
       });
     }
+
     const current = store.tasks.get(task.id);
     store.tasks.update(
       task.id,
@@ -196,6 +206,7 @@ export function createPrepareHandler(
             ? PipelineStage.VERIFY
             : PipelineStage.IMPLEMENT
         : stageAfterPreparation(task);
+
     return queuedStageResult(nextStage, { path });
   };
 }

@@ -50,9 +50,11 @@ test("unavailable model is rejected; stale skill roots cannot override bundled c
   );
   await page.getByRole("button", { name: "Hủy task" }).click();
 });
+
 async function create(page: Page, requirement: string) {
   await createTask(page, { title: `Feature ${requirement}`, requirement });
 }
+
 test("approval unlocks isolated implementation, repair, review and local report", async ({
   page,
 }) => {
@@ -267,6 +269,7 @@ test("repository registration reports errors and selects the registered reposito
   page,
 }) => {
   const repo = await createTempRepo({ "README.md": "UI registration fixture" });
+
   try {
     await page.goto("/");
     await expect(page.getByText("Worker sẵn sàng")).toBeVisible();

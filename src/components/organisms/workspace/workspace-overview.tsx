@@ -2,6 +2,7 @@ import type { TaskWithProgress } from "@/domain/pipeline-progress";
 import { Activity, Layers3, CircleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+
 export function WorkspaceOverview({
   tasks,
   health,
@@ -24,6 +25,7 @@ export function WorkspaceOverview({
       icon: CircleAlert,
     },
   ];
+
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">

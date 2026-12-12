@@ -6,6 +6,7 @@ import { resolveBundle } from "../../src/infrastructure/context/skills";
 import { aiStages } from "../../src/domain/contracts";
 test("copied runtime skills need no installed plugin roots on another machine", async () => {
   const root = await mkdtemp(join(tmpdir(), "portable-skills-"));
+
   try {
     await cp("skills", join(root, "skills"), { recursive: true });
     await cp("AGENTS.md", join(root, "AGENTS.md"));
@@ -13,6 +14,7 @@ test("copied runtime skills need no installed plugin roots on another machine", 
     const repo = join(root, "repo");
     await mkdir(repo);
     await writeFile(join(repo, "AGENTS.md"), "Target repo convention");
+
     for (const stage of aiStages) {
       const b = await resolveBundle(stage, repo, [], false, root);
       expect(
@@ -20,6 +22,7 @@ test("copied runtime skills need no installed plugin roots on another machine", 
       ).toBe(true);
       const skillFiles = b.files.filter((f) => f.id.startsWith("skill:"));
       if (stage !== "discover") expect(skillFiles.length).toBeGreaterThan(0);
+
       for (const f of skillFiles) {
         expect(f.path).toContain(join(root, "skills"));
         expect(f.path).not.toContain(".codex/plugins");

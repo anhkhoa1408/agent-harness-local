@@ -29,6 +29,7 @@ async function fixture(mode = "success", timeoutMs = 5000) {
   );
   await chmod(binary, 0o700);
   const login = new CodexLogin(binary, timeoutMs);
+
   return {
     login,
     root,
@@ -41,6 +42,7 @@ async function fixture(mode = "success", timeoutMs = 5000) {
 
 test("browser OAuth starts once, exposes only authorization URL and restores saved login", async () => {
   const f = await fixture();
+
   try {
     expect((await f.login.status()).status).toBe("signed_out");
     await Promise.all([f.login.start(), f.login.start()]);
@@ -64,6 +66,7 @@ test("browser OAuth starts once, exposes only authorization URL and restores sav
 
 test("failed login redacts CLI diagnostics and permits retry", async () => {
   const f = await fixture("fail");
+
   try {
     await f.login.start();
     await vi.waitFor(async () =>
@@ -81,6 +84,7 @@ test("failed login redacts CLI diagnostics and permits retry", async () => {
 
 test("cancel and timeout stop the pending login process", async () => {
   const f = await fixture("pending", 250);
+
   try {
     await f.login.start();
     await vi.waitFor(async () =>
@@ -102,6 +106,7 @@ test("missing Codex binary is reported without returning process errors", async 
 
 test("a slow status request cannot overwrite a newly started OAuth session", async () => {
   const f = await fixture("race");
+
   try {
     const previousStatus = f.login.status();
     await vi.waitFor(async () =>

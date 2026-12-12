@@ -36,6 +36,7 @@ export class CodexClient implements AgentClient {
     const models: ModelInfo[] = [];
     let cursor: string | null = null;
     const seen = new Set<string>();
+
     do {
       const page: {
         data: Array<{
@@ -71,6 +72,7 @@ export class CodexClient implements AgentClient {
         throw new Error(CodexErrorCode.RUNTIME_CATALOG_CYCLE);
       if (cursor) seen.add(cursor);
     } while (cursor);
+
     return models;
   }
   async runDelegatedStage(
@@ -111,6 +113,7 @@ export class CodexClient implements AgentClient {
       },
     );
     const threadId = thread.thread.id as string;
+
     return new Promise<AgentRun>((resolve, reject) => {
       let turnId = "";
       let lastText = "";
@@ -118,18 +121,21 @@ export class CodexClient implements AgentClient {
       let finished = false;
       let interrupting = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+
       const cleanup = () => {
         if (timer) clearTimeout(timer);
         offMessage();
         offFailure();
         signal.removeEventListener("abort", abort);
       };
+
       const fail = (error: Error) => {
         if (finished) return;
         finished = true;
         cleanup();
         reject(error);
       };
+
       const abort = () => {
         if (!turnId || interrupting || finished) return;
         interrupting = true;
@@ -142,19 +148,23 @@ export class CodexClient implements AgentClient {
           fail(new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN)),
         );
       };
+
       const offFailure = this.rpc.onFailure(() =>
         fail(new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN)),
       );
       const offMessage = this.rpc.onMessage((m) => {
         const p = m.params ?? {};
         if (p.threadId !== threadId) return;
+
         if (m.id !== undefined) {
           onEvent({
             type: "approval",
             data: { requestId: m.id, method: m.method!, params: p },
           });
+
           return;
         }
+
         if (m.method === CodexRpcMethod.THREAD_TOKEN_USAGE_UPDATED)
           usage = p.tokenUsage;
         if (
@@ -169,18 +179,24 @@ export class CodexClient implements AgentClient {
           m.method === CodexRpcMethod.ITEM_COMPLETED
         )
           onEvent({ type: "tool", data: { method: m.method, ...p } });
+
         if (m.method === CodexRpcMethod.TURN_COMPLETED) {
           const id = p.turn?.id ?? p.turnId;
           if (turnId && id !== turnId) return;
           turnId = id;
+
           if (p.turn?.status === "interrupted") {
             fail(new Error("interrupted"));
+
             return;
           }
+
           if (p.turn?.status !== "completed") {
             fail(new Error(p.turn?.error?.message ?? "agent_failed"));
+
             return;
           }
+
           try {
             const result = JSON.parse(lastText);
             finished = true;
@@ -226,6 +242,7 @@ export class CodexClient implements AgentClient {
     this.options.process?.kill("SIGTERM");
   }
 }
+
 export async function connectCodex(
   binary = process.env.CODEX_BIN ?? "codex",
 ): Promise<CodexClient> {
@@ -240,8 +257,10 @@ export async function connectCodex(
   // Drain stderr without exposing credential-bearing runtime diagnostics to browser logs.
   child.stderr.on("data", () => {});
   const client = new CodexClient(rpc, { process: child });
+
   try {
     await client.initialize();
+
     return client;
   } catch (error) {
     await client.close();

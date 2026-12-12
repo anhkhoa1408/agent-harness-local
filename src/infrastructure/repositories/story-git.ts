@@ -1,6 +1,7 @@
 import type { StoryRepositoryPort } from "../../application/ports";
 import { gitText } from "./inspect";
 import { fingerprintWorktree } from "./fingerprint";
+
 // Command arguments are owned by this adapter, never by use cases.
 export function createStoryGit(
   read = gitText,

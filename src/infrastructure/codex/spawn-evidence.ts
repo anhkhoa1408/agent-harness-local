@@ -17,18 +17,22 @@ export async function durableSpawnEvidence(
   if (!path) throw new Error(CodexErrorCode.SUBAGENT_CAPABILITY_UNAVAILABLE);
   const deadline = Date.now() + timeoutMs;
   let delay = CodexLimits.ROLLOUT_INITIAL_RETRY_DELAY_MS;
+
   for (;;) {
     const calls = new Map<string, unknown>();
     const stream = createReadStream(path, { encoding: "utf8" });
     const lines = createInterface({ input: stream, crlfDelay: Infinity });
+
     try {
       for await (const line of lines) {
         let record;
+
         try {
           record = JSON.parse(line);
         } catch {
           continue;
         } // A final line can still be flushing.
+
         const item = record.payload;
         if (
           record.type === "response_item" &&
@@ -42,6 +46,7 @@ export async function durableSpawnEvidence(
       lines.close();
       stream.destroy();
     }
+
     if (calls.has(callId)) return calls;
     if (Date.now() >= deadline)
       throw new Error(ApplicationErrorCode.SUBAGENT_EVIDENCE_MISSING);

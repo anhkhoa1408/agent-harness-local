@@ -26,6 +26,7 @@ export class CodexLogin implements LoginService {
 
   async status(): Promise<LoginState> {
     if (this.pending || this.starting) return { ...this.current };
+
     try {
       await exec(this.binary, ["login", "status"], {
         timeout: SystemLimits.CODEX_LOGIN_STATUS_TIMEOUT_MS,
@@ -43,6 +44,7 @@ export class CodexLogin implements LoginService {
       else if (this.current.status !== "error")
         this.current = state("signed_out");
     }
+
     return { ...this.current };
   }
 
@@ -52,6 +54,7 @@ export class CodexLogin implements LoginService {
     this.starting = this.begin().finally(() => {
       this.starting = null;
     });
+
     return this.starting;
   }
 
@@ -67,6 +70,7 @@ export class CodexLogin implements LoginService {
       { stdio: ["ignore", "pipe", "pipe"], shell: false },
     );
     let output = "";
+
     const receive = (chunk: Buffer) => {
       output = (output + chunk.toString())
         .replace(/\x1b\[[0-9;]*m/g, "")
@@ -76,6 +80,7 @@ export class CodexLogin implements LoginService {
           output,
         );
       if (!match) return;
+
       try {
         const url = new URL(match[0]);
         const redirect = url.searchParams.get("redirect_uri");
@@ -97,6 +102,7 @@ export class CodexLogin implements LoginService {
         /* Wait for a complete URL; never return raw CLI output. */
       }
     };
+
     child.stdout!.on("data", receive);
     child.stderr!.on("data", receive);
     const timer = setTimeout(() => {
@@ -113,6 +119,7 @@ export class CodexLogin implements LoginService {
       });
       child.once("close", (code) => {
         clearTimeout(timer);
+
         if (this.pending?.child === child) {
           this.pending = null;
           if (!["error", "unavailable"].includes(this.current.status))
@@ -121,16 +128,19 @@ export class CodexLogin implements LoginService {
                 ? state("authenticated")
                 : state("error", "login_failed");
         }
+
         resolve();
       });
     });
     this.pending = { child, timer, closed };
+
     return { ...this.current };
   }
 
   async cancel(): Promise<LoginState> {
     await this.starting;
     const pending = this.pending;
+
     if (pending) {
       this.pending = null;
       clearTimeout(pending.timer);
@@ -138,6 +148,7 @@ export class CodexLogin implements LoginService {
       pending.child.kill("SIGTERM");
       await pending.closed;
     }
+
     return this.status();
   }
 }

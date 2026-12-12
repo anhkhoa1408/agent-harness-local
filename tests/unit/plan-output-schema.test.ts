@@ -15,6 +15,7 @@ test("Plan Structured Outputs requires every property, including optional storie
       );
       expect(schema.additionalProperties).toBe(false);
     }
+
     for (const value of Object.values(schema)) {
       if (Array.isArray(value))
         value.forEach((v) => v && typeof v === "object" && check(v));
@@ -22,6 +23,7 @@ test("Plan Structured Outputs requires every property, including optional storie
         check(value as Record<string, unknown>);
     }
   };
+
   check(z.toJSONSchema(PlanOutputSchema));
 });
 

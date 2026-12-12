@@ -21,6 +21,7 @@ import { createHandlers } from "../../src/bootstrap/stages";
 import { StorySelectionSchema } from "../../src/infrastructure/validation/contracts";
 import { aiStages } from "../../src/domain/contracts";
 import type { AgentClient } from "../../src/infrastructure/codex/client";
+
 async function fixture() {
   const f = await createTempRepo({
       "app.js": "original",
@@ -83,6 +84,7 @@ async function fixture() {
     close: async () => {},
     runDelegatedStage: async (input) => {
       const context = JSON.parse(input.prompt);
+
       return {
         threadId: "parent",
         turnId: "turn",
@@ -119,6 +121,7 @@ async function fixture() {
       hash: "frozen",
       adaptations: "",
     });
+
   async function evidence(t = store.getTask(task.id)) {
     const effective = new StoryService(store, {
         readGit: readStoryGit,
@@ -164,8 +167,10 @@ async function fixture() {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).recordEvidence(effective);
+
     return effective;
   }
+
   return {
     f,
     dir,
@@ -181,8 +186,10 @@ async function fixture() {
     },
   };
 }
+
 test("two checkpoint commits on same branch; aggregate verify/review before single delivery", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     const a = await createStoryCheckpoint(
@@ -274,6 +281,7 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
 });
 test("later story regression fails aggregate checks and blocks final delivery", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     new StoryService(x.store, {
@@ -325,6 +333,7 @@ test("later story regression fails aggregate checks and blocks final delivery", 
 });
 test("stale story evidence and unowned changes cannot checkpoint", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     const t = await x.evidence();
@@ -371,6 +380,7 @@ test("stale story evidence and unowned changes cannot checkpoint", async () => {
 });
 test("crash after commit is reconciled without duplicate and each report is retained", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     const t = await x.evidence();
@@ -388,8 +398,10 @@ test("crash after commit is reconciled without duplicate and each report is reta
               lost = true;
               throw new Error("crash_after_commit");
             }
+
             return target.putRecord(kind, id, value);
           };
+
         return Reflect.get(target, key);
       },
     });
@@ -449,6 +461,7 @@ test("crash after commit is reconciled without duplicate and each report is reta
 });
 test("external HEAD outside checkpoint is rejected even if content fingerprint is unchanged", async () => {
   const x = await fixture();
+
   try {
     await gitText(x.f.root, ["commit", "--allow-empty", "-m", "external"]);
     await writeFile(join(x.f.root, "app.js"), "feature");
@@ -470,6 +483,7 @@ test("external HEAD outside checkpoint is rejected even if content fingerprint i
 });
 test("single shared PR after all checkpoints reconciles lost response", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     new StoryService(x.store, {
@@ -553,6 +567,7 @@ test("single shared PR after all checkpoints reconciles lost response", async ()
 });
 test("replanned checkpoint preserves a usable artifact link to its original version", async () => {
   const x = await fixture();
+
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
     const checkpoint = await createStoryCheckpoint(
@@ -614,6 +629,7 @@ test("next story prepares its own repository instructions without resetting repa
   });
   const dir = await mkdtemp(join(tmpdir(), "story-rules-")),
     store = openStore(join(dir, "db"));
+
   try {
     const repo = await inspectRepository(f.root, "main", null);
     store.putRecord("repository", repo.id, repo);

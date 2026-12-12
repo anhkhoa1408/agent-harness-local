@@ -2,6 +2,7 @@ import { StoryRunState } from "./constants/story-run-state";
 import { DomainErrorCode } from "./constants/domain-error-code";
 import type { Plan, StoryRun } from "./contracts";
 import { projectStoryPlan } from "./stories";
+
 function comparable(plan: Plan) {
   const {
     taskId: _id,
@@ -9,8 +10,10 @@ function comparable(plan: Plan) {
     sourceCommit: _source,
     ...scope
   } = plan;
+
   return JSON.stringify(scope);
 }
+
 export function assertCompletedStoryScopeUnchanged(
   previous: Plan,
   plan: Plan,

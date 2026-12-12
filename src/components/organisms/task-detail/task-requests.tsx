@@ -9,6 +9,7 @@ import type {
   TaskDetailData,
   TaskCommand,
 } from "@/components/organisms/task-detail/types";
+
 export function TaskRequests({
   task,
   analysis,
@@ -30,18 +31,21 @@ export function TaskRequests({
       );
     read();
     window.addEventListener("hashchange", read);
+
     return () => window.removeEventListener("hashchange", read);
   }, []);
   useEffect(() => {
     if (!requestedApproval || focusedApproval.current === requestedApproval)
       return;
     const target = document.getElementById(`approval-${requestedApproval}`);
+
     if (target) {
       target.scrollIntoView({ block: "center" });
       target.focus({ preventScroll: true });
       focusedApproval.current = requestedApproval;
     }
   }, [requestedApproval, approvals]);
+
   return (
     <>
       {requestedApproval &&

@@ -4,11 +4,13 @@ import { DomainErrorCode } from "./constants/domain-error-code";
 import { TaskStatus } from "./constants/task-status";
 import type { Task, Plan, Review } from "./contracts";
 import { validatePlan } from "./acceptance";
+
 export function stageAfterPreparation(task: Task): "implement" | "repair" {
   return task.resumeStage === PipelineStage.REPAIR || task.repairCount > 0
     ? PipelineStage.REPAIR
     : PipelineStage.IMPLEMENT;
 }
+
 export function canImplement(task: Task, plan: Plan): boolean {
   return (
     task.id === plan.taskId &&
@@ -18,6 +20,7 @@ export function canImplement(task: Task, plan: Plan): boolean {
     validatePlan(plan).length === 0
   );
 }
+
 export function approvePlan(
   task: Task,
   plan: Plan,
@@ -34,6 +37,7 @@ export function approvePlan(
     throw new Error(DomainErrorCode.INVALID_STATUS);
   const errors = validatePlan(plan);
   if (errors.length) throw new Error(`invalid_plan:${errors.join(",")}`);
+
   return {
     ...task,
     approvedPlanVersion: plan.version,
@@ -42,6 +46,7 @@ export function approvePlan(
     reason: null,
   };
 }
+
 export function nextAfterReview(
   task: Task,
   review: Review,
@@ -63,6 +68,7 @@ export function nextAfterReview(
       reason: null,
       repairCount: task.repairCount,
     };
+
   return {
     stage: PipelineStage.REPAIR,
     status: TaskStatus.QUEUED,

@@ -12,6 +12,7 @@ export const stageEffort = (stage: AiStage): "high" | "medium" =>
   stage === PipelineStage.PLAN
     ? ModelDefaults.PLANNING_EFFORT
     : ModelDefaults.EXECUTION_EFFORT;
+
 export function defaultModels(): ModelMap {
   return Object.fromEntries(
     aiStages.map((stage) => [
@@ -26,6 +27,7 @@ export function defaultModels(): ModelMap {
     ]),
   ) as ModelMap;
 }
+
 export function applyEffortPolicy(models: ModelMap): ModelMap {
   return Object.fromEntries(
     aiStages.map((stage) => [
@@ -37,6 +39,7 @@ export function applyEffortPolicy(models: ModelMap): ModelMap {
     ]),
   ) as ModelMap;
 }
+
 export function resolveModel(
   stage: AiStage,
   task: Partial<ModelMap>,
@@ -49,6 +52,7 @@ export function resolveModel(
   if (!model) throw new Error(`model_unavailable: ${choice.model}`);
   if (!model.efforts.includes(choice.effort))
     throw new Error(`effort_unavailable: ${choice.effort}`);
+
   return { ...choice };
 }
 

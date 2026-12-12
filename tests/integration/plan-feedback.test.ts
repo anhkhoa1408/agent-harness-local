@@ -8,6 +8,7 @@ import { taskFixture, planFixture } from "../support/task-fixture";
 
 test("versioned comments revise the plan without resetting worktree or repair budget", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(taskFixture());
     const plan = planFixture({ taskId: task.id });

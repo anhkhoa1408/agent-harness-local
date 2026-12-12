@@ -1,5 +1,6 @@
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
 import type { Bundle, DelegatedStageInput } from "../execution-contracts";
+
 export function stageEnvelope(
   input: DelegatedStageInput,
 ): Record<string, unknown> {

@@ -4,6 +4,7 @@ import { runWorker } from "./worker";
 import { createHandlers } from "./stages";
 import { connectCodex } from "../infrastructure/codex/client";
 import type { AgentClient } from "../infrastructure/codex/types";
+
 export async function startWorker() {
   const data = resolve(process.env.HARNESS_DATA_DIR ?? ".harness");
   const store = openStore(join(data, "harness.db"));
@@ -11,6 +12,7 @@ export async function startWorker() {
   process.on("SIGINT", () => abort.abort());
   process.on("SIGTERM", () => abort.abort());
   let connected: AgentClient | undefined;
+
   const get = async (): Promise<AgentClient> => {
     if (connected) return connected;
     connected =
@@ -19,8 +21,10 @@ export async function startWorker() {
             m.createFixtureAgent(),
           )
         : await connectCodex();
+
     return connected!;
   };
+
   const client: AgentClient = {
     listModels: async () => (await get()).listModels(),
     runDelegatedStage: async (...args) =>
@@ -33,6 +37,7 @@ export async function startWorker() {
       await connected?.close();
     },
   };
+
   try {
     await runWorker(
       store,

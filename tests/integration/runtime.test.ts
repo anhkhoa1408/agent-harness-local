@@ -6,6 +6,7 @@ test("loading web modules during build does not open the runtime database", asyn
   const dir = await mkdtemp(join(tmpdir(), "build-runtime")),
     previous = process.env.HARNESS_DATA_DIR;
   process.env.HARNESS_DATA_DIR = dir;
+
   try {
     await import("../../src/bootstrap/web-runtime");
     await expect(stat(join(dir, "harness.db"))).rejects.toThrow();

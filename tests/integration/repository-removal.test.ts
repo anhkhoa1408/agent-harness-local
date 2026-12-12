@@ -35,6 +35,7 @@ async function fixture() {
       }),
     )
   ).json();
+
   return {
     store,
     data,
@@ -61,6 +62,7 @@ async function fixture() {
 test("creating a task cannot recreate history after its repository was removed during validation", async () => {
   const f = await fixture();
   const repo = await createTempRepo({});
+
   try {
     f.store.putRecord("repository", "repo", {
       ...(await inspectRepository(repo.root, "main", null)),
@@ -68,6 +70,7 @@ test("creating a task cannot recreate history after its repository was removed d
     });
     const service = new TaskService(f.store, { readGit: gitText }, async () => {
       expect((await f.request("repositories/repo", "DELETE")).status).toBe(200);
+
       return [
         { id: "strong", efforts: ["high"], isDefault: false },
         { id: "medium", efforts: ["medium"], isDefault: false },
@@ -93,22 +96,28 @@ test("removal cannot race a worker claiming a queued task", async () => {
   let attempted = false;
   let executions = 0;
   const listTasks = store.listTasks;
+
   store.listTasks = () => {
     const tasks = listTasks();
+
     // Interleave a separate database writer after the queue snapshot is read.
     tasks.reverse = () => {
       if (!attempted) {
         attempted = true;
+
         try {
           otherConnection.removeRepository("repo");
         } catch (error) {
           removalError = error;
         }
       }
+
       return Array.prototype.reverse.call(tasks);
     };
+
     return tasks;
   };
+
   try {
     store.putRecord("repository", "repo", { id: "repo" });
     const task = store.createTask(taskFixture());
@@ -118,6 +127,7 @@ test("removal cannot race a worker claiming a queued task", async () => {
         async () => {
           executions++;
           stop.abort();
+
           return { stage, status: "paused", reason: null, output: null };
         },
       ]),
@@ -139,13 +149,16 @@ test("removal cannot race a worker claiming a queued task", async () => {
 
 test("removal deletes task history, stories, profiles and artifacts while preserving other repositories and Git files", async () => {
   const f = await fixture();
+
   try {
     const root = join(f.data, "repo"),
       worktree = join(f.data, "worktree");
+
     for (const dir of [root, worktree]) {
       await mkdir(dir);
       await writeFile(join(dir, "keep.txt"), "code");
     }
+
     f.store.putRecord("repository", "repo", { id: "repo", root });
     f.store.putRecord("repository", "other", { id: "other" });
     const task = f.store.createTask(taskFixture());
@@ -154,6 +167,7 @@ test("removal deletes task history, stories, profiles and artifacts while preser
     );
     const other = f.store.createTask(taskFixture({ repositoryId: "other" }));
     const expectedRemaining = f.store.db.prepare("SELECT * FROM records").all();
+
     for (const t of [task, child]) {
       f.store.updateTask(
         t.id,
@@ -182,6 +196,7 @@ test("removal deletes task history, stories, profiles and artifacts while preser
       await mkdir(join(f.data, "artifacts", t.id), { recursive: true });
       await writeFile(join(f.data, "artifacts", t.id, "log.txt"), "history");
     }
+
     f.store.putRecord("story-run", `${task.id}:1:story`, {
       featureId: task.id,
       childTaskId: child.id,
@@ -213,12 +228,14 @@ test("removal deletes task history, stories, profiles and artifacts while preser
         body: JSON.stringify([{ result: "keep" }]),
       },
     ]);
+
     for (const t of [task, child]) {
       await expect(
         readFile(join(f.data, "artifacts", t.id, "log.txt")),
       ).rejects.toMatchObject({ code: "ENOENT" });
       expect((await f.request(`tasks/${t.id}`)).status).toBe(404);
     }
+
     expect((await f.request(`artifacts/artifact-${task.id}`)).status).toBe(404);
     for (const dir of [root, worktree])
       expect(await readFile(join(dir, "keep.txt"), "utf8")).toBe("code");
@@ -233,6 +250,7 @@ test("removal deletes task history, stories, profiles and artifacts while preser
 for (const active of ["running", "attempt", "exclusion", "command"] as const) {
   test(`removal refuses ${active} execution without deleting any history`, async () => {
     const f = await fixture();
+
     try {
       f.store.putRecord("repository", "repo", { id: "repo" });
       const task = f.store.createTask(taskFixture());
@@ -253,6 +271,7 @@ for (const active of ["running", "attempt", "exclusion", "command"] as const) {
           taskId: task.id,
           reason: "runtime_state_unknown",
         });
+
       if (active === "command") {
         f.store.enqueue({
           id: "active",
@@ -263,6 +282,7 @@ for (const active of ["running", "attempt", "exclusion", "command"] as const) {
         });
         f.store.nextCommand();
       }
+
       const before = ["tasks", "records", "events", "commands"].map((table) =>
         f.store.db.prepare(`SELECT * FROM ${table}`).all(),
       );
@@ -282,6 +302,7 @@ for (const active of ["running", "attempt", "exclusion", "command"] as const) {
 
 test("removal ignores an old running attempt after a later attempt has finished", async () => {
   const f = await fixture();
+
   try {
     f.store.putRecord("repository", "repo", { id: "repo" });
     const task = f.store.createTask(taskFixture());
@@ -305,6 +326,7 @@ test("removal ignores an old running attempt after a later attempt has finished"
 
 test("removal allows a recovered task once a host restart confirmed the previous process stopped", async () => {
   const f = await fixture();
+
   try {
     f.store.putRecord("repository", "repo", { id: "repo" });
     const task = f.store.createTask(taskFixture());
@@ -324,6 +346,7 @@ test("removal allows a recovered task once a host restart confirmed the previous
 
 test("removal rolls back the database if deleting related history fails", async () => {
   const f = await fixture();
+
   try {
     f.store.putRecord("repository", "repo", { id: "repo" });
     const task = f.store.createTask(taskFixture());
@@ -353,6 +376,7 @@ test("removal rolls back the database if deleting related history fails", async 
 
 test("removal requires session and CSRF, returns 404 for missing repositories and supports empty repositories", async () => {
   const f = await fixture();
+
   try {
     f.store.putRecord("repository", "repo", { id: "repo" });
     for (const extra of [

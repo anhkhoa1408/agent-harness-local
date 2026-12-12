@@ -12,6 +12,7 @@ for (const width of [1440, 390]) {
   }) => {
     const repo = await createTempRepo({ "keep.txt": "code" });
     const store = openStore(join(process.env.HARNESS_E2E_DATA!, "harness.db"));
+
     try {
       const registered = await inspectRepository(repo.root, "main", null);
       store.putRecord("repository", registered.id, registered);
@@ -22,6 +23,7 @@ for (const width of [1440, 390]) {
             title: `Remove history ${width}`,
           }),
         );
+
         return store.updateTask(
           created.id,
           0,

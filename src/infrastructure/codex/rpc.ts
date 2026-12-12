@@ -54,12 +54,16 @@ export class JsonRpc {
     this.reader = createInterface({ input: output });
     this.reader.on("line", (line) => {
       if (!line.trim()) return;
+
       try {
         const m = JSON.parse(line) as RpcMessage;
+
         if (m.method) {
           for (const listener of this.listeners) listener(m);
+
           return;
         }
+
         const entry =
           typeof m.id === "number" ? this.pending.get(m.id) : undefined;
         if (!entry) return;
@@ -89,6 +93,7 @@ export class JsonRpc {
     if (this.closed)
       return Promise.reject(new Error(CodexErrorCode.RUNTIME_DISCONNECTED));
     const id = ++this.sequence;
+
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
@@ -110,12 +115,14 @@ export class JsonRpc {
   }
   onMessage(listener: (m: RpcMessage) => void) {
     this.listeners.add(listener);
+
     return () => {
       this.listeners.delete(listener);
     };
   }
   onFailure(listener: (e: Error) => void) {
     this.failures.add(listener);
+
     return () => {
       this.failures.delete(listener);
     };
@@ -127,10 +134,12 @@ export class JsonRpc {
   fail(error: Error) {
     if (this.closed) return;
     this.closed = true;
+
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
       p.reject(error);
     }
+
     this.pending.clear();
     for (const listener of this.failures) listener(error);
   }

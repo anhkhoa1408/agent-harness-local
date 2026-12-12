@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 const port = process.env.PORT ?? "3000";
 const host = process.env.HARNESS_HOST ?? "127.0.0.1";
+
 if (process.env.HARNESS_TEST_MODE === "1") {
   await new Promise((resolve, reject) => {
     const seed = spawn(
@@ -13,6 +14,7 @@ if (process.env.HARNESS_TEST_MODE === "1") {
     );
   });
 }
+
 const children = [
   spawn(
     process.execPath,
@@ -30,6 +32,7 @@ const children = [
     stdio: "inherit",
   }),
 ];
+
 // The CLI owns OAuth/PKCE and listens on loopback; forward the Docker callback port.
 if (process.env.HARNESS_OAUTH_PROXY === "1") {
   children.push(
@@ -38,7 +41,9 @@ if (process.env.HARNESS_OAUTH_PROXY === "1") {
     }),
   );
 }
+
 let stopping = false;
+
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
@@ -58,8 +63,10 @@ function stop(code = 0) {
     process.exit(code);
   });
 }
+
 process.on("SIGINT", () => stop());
 process.on("SIGTERM", () => stop());
+
 for (const child of children) {
   child.on("error", () => stop(1));
   child.on("exit", (code) => {

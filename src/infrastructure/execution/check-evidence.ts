@@ -3,6 +3,7 @@ import { Parser } from "tap-parser";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import type { CheckSpec } from "../../domain/contracts";
 import type { EvidenceCounts as Counts } from "../../application/verification";
+
 export async function parseEvidence(
   format: CheckSpec["reportFormat"],
   text: string,
@@ -16,6 +17,7 @@ export async function parseEvidence(
       let failed = 0;
       parser.on("result", (result) => {
         if (result.closingTestPoint) return;
+
         if (result.skip || result.todo) skipped++;
         else {
           executed++;
@@ -40,12 +42,15 @@ export async function parseEvidence(
   let executed = 0;
   let failed = 0;
   let skipped = 0;
+
   function walk(value: unknown) {
     if (!value || typeof value !== "object") return;
+
     for (const [key, v] of Object.entries(value)) {
       if (key === "testcase") {
         for (const c of Array.isArray(v) ? v : [v]) {
           executed++;
+
           if (c && typeof c === "object") {
             if ("failure" in c || "error" in c) failed++;
             if ("skipped" in c) skipped++;
@@ -54,8 +59,10 @@ export async function parseEvidence(
       } else walk(v);
     }
   }
+
   if (!xml.testsuites && !xml.testsuite)
     throw new Error(ExecutionErrorCode.INVALID_JUNIT);
   walk(xml);
+
   return { executed, failed, skipped };
 }

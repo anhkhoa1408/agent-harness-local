@@ -13,6 +13,7 @@ import { type Task, type StoryRun } from "../../domain/contracts";
 import { selectedStories, projectStoryPlan } from "../../domain/stories";
 import type { ApplicationStore, StoryRepositoryPort } from "../ports";
 import type { StoryStatePort } from "./state";
+
 export async function prepareSeparateStory(
   store: ApplicationStore,
   stories: StoryStatePort,
@@ -34,6 +35,7 @@ export async function prepareSeparateStory(
   const repo = validation.repository(store.repositories.get(task.repositoryId));
   const story = plan.stories!.find((s) => s.id === run.storyId)!;
   let source = task.sourceCommit;
+
   if (story.dependsOn.length) {
     if (repo.remote)
       await repository.fetchBranch(
@@ -49,12 +51,14 @@ export async function prepareSeparateStory(
         : `refs/heads/${task.targetBranch}`,
       signal,
     );
+
     for (const id of story.dependsOn) {
       const previous = stories
         .listStoryRuns(task.id)
         .find((r) => r.storyId === id);
       if (previous?.state !== StoryRunState.COMPLETED || !previous.commit)
         throw new Error(`story_dependency_not_integrated:${id}`);
+
       try {
         await repository.assertAncestor(
           repo.root,
@@ -68,7 +72,9 @@ export async function prepareSeparateStory(
       }
     }
   }
+
   signal.throwIfAborted();
+
   return store.atomic(() => {
     const current = store.storyRuns.get(storyKey(run)) as StoryRun;
     if (current.childTaskId) return current;
@@ -92,6 +98,7 @@ export async function prepareSeparateStory(
       featureId: task.id,
       storyId: story.id,
     });
+
     if (source === plan.sourceCommit) {
       const projected = {
         ...projectStoryPlan(plan, story.id, source),
@@ -120,6 +127,7 @@ export async function prepareSeparateStory(
       if (profile)
         store.profiles.put(profileKey(child.repositoryId, source), profile);
     }
+
     const updated = {
       ...run,
       state: StoryRunState.RUNNING,
@@ -136,9 +144,11 @@ export async function prepareSeparateStory(
       storyId: story.id,
       childTaskId: child.id,
     });
+
     return updated;
   });
 }
+
 export async function reconcileFeatureStories(
   store: ApplicationStore,
   stories: StoryStatePort,
@@ -165,6 +175,7 @@ export async function reconcileFeatureStories(
         prUrl: string | null;
         reportPath: string;
       } | null;
+
       if (child.status === TaskStatus.COMPLETED && delivery) {
         store.storyRuns.put(storyKey(run), {
           ...run,
@@ -199,8 +210,10 @@ export async function reconcileFeatureStories(
           },
           { type: EventType.FEATURE_PROGRESS, data: { storyId: run.storyId } },
         );
+
         return;
       }
+
       if (
         [
           TaskStatus.BLOCKED,
@@ -226,9 +239,11 @@ export async function reconcileFeatureStories(
           },
           { type: EventType.STORY_ATTENTION, data: { childTaskId: child.id } },
         );
+
         return;
       }
     }
+
     if (
       stories
         .listStoryRuns(featureId)

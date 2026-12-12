@@ -6,6 +6,7 @@ import { FormField } from "@/components/molecules/form-field";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
 import { FolderOpen } from "lucide-react";
 import { api } from "@/lib/api";
+
 export function RepositoryForm({
   onSubmit,
   busy,
@@ -19,9 +20,11 @@ export function RepositoryForm({
 }) {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
+
   async function browse() {
     setPicking(true);
     setError("");
+
     try {
       const result = await api<{ path: string | null }>(
         "repositories/pick-folder",
@@ -41,6 +44,7 @@ export function RepositoryForm({
       setPicking(false);
     }
   }
+
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       <Button

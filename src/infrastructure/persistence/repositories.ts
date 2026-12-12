@@ -1,6 +1,7 @@
 import { RecordKind } from "./constants/record-kind";
 import type { ApplicationStore } from "../../application/ports";
 import type { Store } from "./store";
+
 // Closures retain the supplied (possibly fenced) store and its transaction scope.
 export function createRepositories(store: Store): ApplicationStore {
   function records<T>(kind: string) {
@@ -11,6 +12,7 @@ export function createRepositories(store: Store): ApplicationStore {
       delete: (id: string) => store.deleteRecord(kind, id),
     };
   }
+
   return {
     atomic: (work) => store.atomic(work),
     tasks: {

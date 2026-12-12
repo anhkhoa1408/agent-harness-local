@@ -28,6 +28,7 @@ export class ModelService {
   ) {}
   getSettings(): Settings {
     const stored = this.settings.get();
+
     return {
       models: stored ? applyEffortPolicy(stored.models) : defaultModels(),
       executionMode: stored?.executionMode ?? ExecutionMode.MANUAL,
@@ -37,6 +38,7 @@ export class ModelService {
     const settings = { ...value, models: applyEffortPolicy(value.models) };
     await this.validateModels(settings.models);
     this.settings.put(settings);
+
     return settings;
   }
   async validateModels(models: ModelMap) {
@@ -51,6 +53,7 @@ export class ModelService {
       )
     )
       throw new Error(ApplicationErrorCode.PARENT_MODEL_UNAVAILABLE);
+
     return resolveModel(role, models, {}, catalog);
   }
 }

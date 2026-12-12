@@ -15,6 +15,7 @@ import { pipelineProgress } from "../../domain/pipeline-progress";
 export interface TaskDiffPort {
   diff(root: string, source: string): Promise<string>;
 }
+
 function isPendingApproval(
   task: Task | undefined,
   approval: ApprovalRecord,
@@ -41,18 +42,21 @@ export class DashboardService {
   // Same strictness as the worker lease (expires_at > now).
   private workerOnline() {
     const lease = this.store.health.get("worker");
+
     return (
       !!lease && this.runtime.now() - lease.at < WorkerLease.WORKER_LEASE_TTL_MS
     );
   }
   tasks() {
     const attemptsByTask = new Map<string, Attempt[]>();
+
     for (const attempt of this.store.attempts.list()) {
       const { taskId } = attempt;
       const attempts = attemptsByTask.get(taskId);
       if (attempts) attempts.push(attempt);
       else attemptsByTask.set(taskId, [attempt]);
     }
+
     return this.store.tasks.list().map((task) => ({
       ...task,
       pipeline: pipelineProgress(task, attemptsByTask.get(task.id) ?? []),
@@ -68,18 +72,21 @@ export class DashboardService {
       return { error: ApplicationErrorCode.REVISION_CONFLICT };
     if (!this.workerOnline())
       return { error: ApplicationErrorCode.WORKER_UNAVAILABLE };
+
     return { accepted: this.store.commands.enqueue(command) };
   }
   async detail(taskId: string) {
     const { store, storyService, planService } = this;
     const task = this.task(taskId);
     let diff = "";
+
     if (task.worktree)
       try {
         diff = await this.repository.diff(task.worktree, task.sourceCommit);
       } catch {
         diff = "Diff unavailable";
       }
+
     return {
       task,
       stories: {
@@ -107,6 +114,7 @@ export class DashboardService {
   }
   health() {
     const lease = this.store.health.get("worker");
+
     return {
       app: "ready",
       worker: this.workerOnline() ? "online" : "offline",
@@ -117,8 +125,10 @@ export class DashboardService {
     const tasks = new Map(
       this.store.tasks.list().map((task) => [task.id, task]),
     );
+
     return this.store.approvals.list().flatMap((approval) => {
       const task = tasks.get(approval.taskId);
+
       return isPendingApproval(task, approval)
         ? [{ id: approval.id, taskId: task.id, taskTitle: task.title }]
         : [];

@@ -12,6 +12,7 @@ import {
   githubRepository,
   deliveryBranchMarker,
 } from "./github-cli";
+
 export function deliveryIO(data: string): DeliveryDependencies {
   return {
     git: {
@@ -54,6 +55,7 @@ export function deliveryIO(data: string): DeliveryDependencies {
         await mkdir(folder, { recursive: true });
         const path = join(folder, name);
         await writeFile(path, body, { mode: 0o600 });
+
         return path;
       },
       async checkpoint(task, name, value) {
@@ -63,6 +65,7 @@ export function deliveryIO(data: string): DeliveryDependencies {
         const temp = `${path}.${randomUUID()}.tmp`;
         await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
         await rename(temp, path);
+
         return path;
       },
     },

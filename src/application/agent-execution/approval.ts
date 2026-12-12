@@ -22,6 +22,7 @@ export class ApprovalBroker {
       () => {
         for (const key of this.pending) {
           const grant = store.approvals.get(key);
+
           if (grant?.decision) {
             this.pending.delete(key);
             client
@@ -34,21 +35,27 @@ export class ApprovalBroker {
   }
   handleRequest(request: Extract<AgentEvent, { type: "approval" }>["data"]) {
     const { store, client, task } = this;
+
     if (task.executionMode === ExecutionMode.AUTO) {
       void client.respondToApproval(request.requestId, { decision: "decline" });
       store.events.add(task.id, EventType.APPROVAL_AUTO_DECLINED, {
         method: request.method,
       });
+
       return;
     }
+
     const key = `${task.id}:${String(request.requestId)}`;
+
     if (!this.supports(request.method)) {
       void client.respondToApproval(request.requestId, { decision: "decline" });
       store.events.add(task.id, EventType.APPROVAL_UNSUPPORTED, {
         method: request.method,
       });
+
       return;
     }
+
     store.approvals.put(key, {
       id: key,
       taskId: task.id,

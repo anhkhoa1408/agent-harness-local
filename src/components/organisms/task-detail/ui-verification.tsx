@@ -1,6 +1,8 @@
 import type { Plan } from "@/presentation/dto";
+
 export function UiVerificationPlan({ plan }: { plan: Plan }) {
   if (!plan.uiVerification) return null;
+
   return (
     <>
       <h3>UI Verify</h3>
@@ -20,6 +22,7 @@ export function UiVerificationPlan({ plan }: { plan: Plan }) {
     </>
   );
 }
+
 export function ScreenshotLinks({
   artifacts,
 }: {
@@ -27,6 +30,7 @@ export function ScreenshotLinks({
 }) {
   const shots = artifacts.filter((a) => a.type === "screenshot");
   if (!shots.length) return null;
+
   return (
     <div className="space-y-3">
       <h3>Ảnh kiểm chứng UI</h3>

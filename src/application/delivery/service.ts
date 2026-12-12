@@ -8,6 +8,7 @@ import type { ApplicationStore } from "../ports";
 import type { ValidationPort } from "../validation";
 import type { DeliveryDependencies, Delivery, GitHubPort } from "./types";
 import { renderReport } from "./report";
+
 export function createDelivery(
   store: ApplicationStore,
   io: DeliveryDependencies,
@@ -70,6 +71,7 @@ export function createDelivery(
       parent: string;
     } | null;
     let head = await io.git.head(path);
+
     if (commitEffect?.state === "confirmed") {
       if (head !== commitEffect.commit)
         throw new Error(ApplicationErrorCode.LOCAL_HEAD_CHANGED);
@@ -77,6 +79,7 @@ export function createDelivery(
       const parent = commitEffect?.parent ?? head;
       if (!commitEffect)
         store.effects.put(commitKey, { state: "intent", parent });
+
       if (head !== parent) {
         if ((await io.git.headMessage(path)) !== commitMessage)
           throw new Error(ApplicationErrorCode.LOCAL_HEAD_CHANGED);
@@ -85,6 +88,7 @@ export function createDelivery(
         await io.git.commit(path, commitMessage);
         head = await io.git.head(path);
       }
+
       if ((await fingerprint()) !== before)
         throw new Error(ApplicationErrorCode.SOURCE_CHANGED_DURING_COMMIT);
       store.effects.put(commitKey, {
@@ -93,6 +97,7 @@ export function createDelivery(
         commit: head,
       });
     }
+
     const reportPath = await io.artifacts.report(
       task,
       options.reportName ?? `delivery-v${plan.version}.md`,
@@ -118,6 +123,7 @@ export function createDelivery(
     const actual = await remoteHead();
     if (actual && actual !== head)
       throw new Error(ApplicationErrorCode.REMOTE_HEAD_CHANGED);
+
     if (!actual) {
       if (pushEffect?.state === "confirmed")
         throw new Error(ApplicationErrorCode.REMOTE_HEAD_CHANGED);
@@ -129,6 +135,7 @@ export function createDelivery(
       signal.throwIfAborted();
       await io.git.push(path, remote, task.branch);
     }
+
     if ((await remoteHead()) !== head)
       throw new Error(ApplicationErrorCode.REMOTE_HEAD_CHANGED);
     store.effects.put(pushKey, { state: "confirmed", commit: head });
@@ -140,6 +147,7 @@ export function createDelivery(
     );
     if (existing && existing.headCommit !== head)
       throw new Error(ApplicationErrorCode.PULL_REQUEST_HEAD_CHANGED);
+
     if (!existing) {
       store.effects.put(prKey, {
         state: "intent",
@@ -163,11 +171,13 @@ export function createDelivery(
       if (!existing || existing.headCommit !== head)
         throw new Error(ApplicationErrorCode.PULL_REQUEST_UNCONFIRMED);
     }
+
     store.effects.put(prKey, {
       state: "confirmed",
       url: existing.url,
       commit: head,
     });
+
     return { mode: "github", commit: head, reportPath, prUrl: existing.url };
   };
 }

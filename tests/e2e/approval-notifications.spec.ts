@@ -17,6 +17,7 @@ const approval = {
   taskId: "notification-task",
   taskTitle: "Permission feature",
 };
+
 async function setup(
   context: BrowserContext,
   permission = "default",
@@ -32,6 +33,7 @@ async function setup(
         static async requestPermission() {
           DesktopNotification.requests++;
           DesktopNotification.permission = "granted";
+
           return "granted";
         }
         closed = false;
@@ -99,6 +101,7 @@ async function setup(
   await context.route("**/api/tasks/notification-task/events?*", (route) =>
     route.fulfill({ json: [] }),
   );
+
   return {
     resolve: () => {
       pending = [];
@@ -287,6 +290,7 @@ test.describe("Native desktop notifications", () => {
               (window as unknown as NotificationWindow).nativeNotifications
                 .errors++,
           );
+
           return notice;
         },
       });

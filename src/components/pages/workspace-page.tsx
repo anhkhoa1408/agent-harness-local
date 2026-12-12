@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+
 export function WorkspacePage() {
   const router = useRouter(),
     [repos, setRepos] = useState<Repository[]>([]),
@@ -35,6 +36,7 @@ export function WorkspacePage() {
       base: "main",
       remote: "",
     });
+
   function load() {
     return Promise.all([
       api<Repository[]>("repositories"),
@@ -55,17 +57,21 @@ export function WorkspacePage() {
         setError(String(e));
       });
   }
+
   const poll = useEffectEvent(load);
   useEffect(() => {
     void poll();
     const timer = setInterval(() => void poll(), 3000);
+
     return () => clearInterval(timer);
   }, []);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
     const f = new FormData(event.currentTarget);
+
     try {
       const task = await api<TaskWithProgress>("tasks", "POST", {
         repositoryId: repoId,
@@ -81,10 +87,12 @@ export function WorkspacePage() {
       setBusy(false);
     }
   }
+
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     const f = new FormData(event.currentTarget);
+
     try {
       const repo = await api<Repository>("repositories", "POST", {
         path: f.get("path"),
@@ -101,6 +109,7 @@ export function WorkspacePage() {
       setBusy(false);
     }
   }
+
   return (
     <>
       <WorkspaceOverview tasks={tasks} health={health} />

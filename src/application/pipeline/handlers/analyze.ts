@@ -8,6 +8,7 @@ export function createAnalyzeHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, stageTask, executor } = context;
+
   return async (task, signal) => {
     const analysis = await executor.executeAgentStage(
       task,
@@ -22,6 +23,7 @@ export function createAnalyzeHandler(
       signal,
     );
     store.analyses.put(task.id, analysis);
+
     return {
       stage: analysis.questions.length
         ? PipelineStage.ANALYZE

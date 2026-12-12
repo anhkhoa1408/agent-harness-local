@@ -7,6 +7,7 @@ export async function contained(root: string, path: string): Promise<string> {
   const candidate = resolve(base, path);
   let existing = candidate;
   const suffix: string[] = [];
+
   for (;;) {
     try {
       existing = await realpath(existing);
@@ -19,9 +20,11 @@ export async function contained(root: string, path: string): Promise<string> {
       existing = parent;
     }
   }
+
   const actual = resolve(existing, ...suffix);
   const rel = relative(base, actual);
   if (rel === ".." || rel.startsWith("../") || isAbsolute(rel))
     throw new Error(FilesystemErrorCode.PATH_OUTSIDE_ROOT);
+
   return actual;
 }

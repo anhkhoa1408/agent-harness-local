@@ -23,6 +23,7 @@ test.each([
       store = openStore(join(dir, "db")),
       stop = new AbortController();
     let running: Promise<void> | undefined;
+
     try {
       const initial = store.createTask(taskFixture());
       const task = store.updateTask(
@@ -90,6 +91,7 @@ test("SIGKILL and worker restart preserve interrupted attempt without another wr
     ["--import", "tsx", "tests/support/crash-worker.ts", db],
     { cwd: process.cwd(), stdio: "ignore" },
   );
+
   try {
     for (let i = 0; i < 100 && store.getTask(task.id).status !== "running"; i++)
       await new Promise((r) => setTimeout(r, 20));
@@ -104,6 +106,7 @@ test("SIGKILL and worker restart preserve interrupted attempt without another wr
           stage,
           async () => {
             calls++;
+
             return { stage, status: "blocked", reason: null, output: null };
           },
         ]),
@@ -127,6 +130,7 @@ test("two connections share one owner and expired epoch cannot append events or 
   const dir = await mkdtemp(join(tmpdir(), "lease"));
   const a = openStore(join(dir, "db")),
     b = openStore(join(dir, "db"));
+
   try {
     const lease = claimLease(a.db, "a", 100, 100)!;
     expect(claimLease(b.db, "b", 101, 100)).toBeNull();
@@ -146,10 +150,13 @@ test("one queued task produces one attempt and shutdown releases lease", async (
     store = openStore(join(dir, "db")),
     stop = new AbortController();
   let calls = 0;
+
   try {
     const task = store.createTask(taskFixture());
+
     const handler = async () => {
       calls++;
+
       return {
         stage: "analyze" as const,
         status: "waiting_input" as const,
@@ -157,6 +164,7 @@ test("one queued task produces one attempt and shutdown releases lease", async (
         output: {},
       };
     };
+
     const handlers = Object.fromEntries(
       stages.map((s) => [s, handler]),
     ) as unknown as Parameters<typeof runWorker>[1];
@@ -177,6 +185,7 @@ test("crash recovery excludes every queued writer even if unknown task is cancel
     store = openStore(join(dir, "db")),
     stop = new AbortController();
   let calls = 0;
+
   try {
     const old = store.createTask(taskFixture());
     store.updateTask(
@@ -186,8 +195,10 @@ test("crash recovery excludes every queued writer even if unknown task is cancel
       { type: "fixture", data: {} },
     );
     store.createTask(taskFixture());
+
     const handler = async () => {
       calls++;
+
       return {
         stage: "analyze" as const,
         status: "waiting_input" as const,
@@ -195,6 +206,7 @@ test("crash recovery excludes every queued writer even if unknown task is cancel
         output: {},
       };
     };
+
     const running = runWorker(
       store,
       Object.fromEntries(

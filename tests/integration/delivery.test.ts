@@ -45,13 +45,16 @@ test("lost PR response reconciles existing PR; external remote changes block", a
   let currentCommit = "";
   await fixture(true, async ({ deliver, task, path, remote }) => {
     const head = await gitText(path, ["rev-parse", "HEAD"]);
+
     const get = async () => {
       currentCommit = await gitText(path, ["rev-parse", "HEAD"]);
     };
+
     const wrapped: GitHubPort = {
       ...fake,
       createPullRequest: async (i) => {
         await get();
+
         return fake.createPullRequest(i);
       },
     };
@@ -68,6 +71,7 @@ test("lost PR response reconciles existing PR; external remote changes block", a
     );
   });
 });
+
 async function fixture<T extends boolean>(
   remoteMode: T,
   work: (context: FixtureContext<T>) => Promise<void>,
@@ -76,12 +80,15 @@ async function fixture<T extends boolean>(
   const f = await createTempRepo({ "app.js": "original" }),
     dir = await mkdtemp(join(tmpdir(), "delivery")),
     store = openStore(join(dir, "db"));
+
   try {
     const remote = join(dir, "remote.git");
+
     if (remoteMode) {
       await gitText(dir, ["init", "--bare", remote]);
       await gitText(f.root, ["remote", "add", "origin", remote]);
     }
+
     const repo = await inspectRepository(
         f.root,
         "main",
@@ -95,6 +102,7 @@ async function fixture<T extends boolean>(
       }),
       path = await prepareWorktree(repo, task, join(dir, "worktrees"));
     task.worktree = path;
+
     if (operation === "modify")
       await writeFile(join(path, "app.js"), "feature");
     else {
@@ -102,6 +110,7 @@ async function fixture<T extends boolean>(
       if (operation === "rename")
         await writeFile(join(path, "renamed.js"), "original");
     }
+
     const fingerprint = await fingerprintWorktree(path, [], task.sourceCommit),
       plan = planFixture({
         sourceCommit: task.sourceCommit,

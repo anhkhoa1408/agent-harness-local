@@ -18,6 +18,7 @@ export type {
   Handlers,
   Attempt,
 } from "../application/pipeline-contracts";
+
 export async function runWorker(
   raw: Store,
   source: Handlers | ((store: Store, lease: Lease) => Handlers),
@@ -32,6 +33,7 @@ export async function runWorker(
         scope(lease) {
           const fenced = fencedStore(raw, lease);
           const services = createServices(fenced);
+
           return {
             store: services.store,
             handlers:

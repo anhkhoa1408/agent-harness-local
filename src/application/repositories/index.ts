@@ -35,12 +35,14 @@ export class RepositoryService {
   async registerRepository(input: RegistrationInput) {
     const repo = await this.registration.inspect(input);
     this.data.repositories.put(repo.id, repo);
+
     return repo;
   }
   remove(id: string) {
     return this.data.atomic(() => {
       const ids = this.data.registry.remove(id);
       for (const id of ids) this.artifacts.removeTaskArtifacts(id);
+
       return ids.length;
     });
   }

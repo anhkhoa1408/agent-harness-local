@@ -10,6 +10,7 @@ export type ScreenshotEvidence = {
   actual: Image;
   reference: Image | null;
 };
+
 export function visualChecks(
   task: Task,
   plan: Plan,
@@ -23,8 +24,10 @@ export function visualChecks(
     shots.some((s) => !verdict.screenshots.some((v) => v.id === s.id))
   )
     throw new Error(ApplicationErrorCode.UI_VERDICT_INCOMPLETE);
+
   return shots.map((shot) => {
     const finding = verdict.screenshots.find((s) => s.id === shot.id)!;
+
     return {
       id: `ui:${shot.id}`,
       taskId: task.id,

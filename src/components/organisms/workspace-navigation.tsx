@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+
 export function WorkspaceNavigation({ pathname }: { pathname: string }) {
   return (
     <aside className="border-b bg-sidebar p-4 md:fixed md:inset-y-0 md:left-0 md:w-56 md:border-r md:border-b-0 md:p-5">
@@ -30,6 +31,7 @@ export function WorkspaceNavigation({ pathname }: { pathname: string }) {
               { href: "/settings", label: "Model & skills", icon: Settings2 },
             ].map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
+
               return (
                 <Link
                   key={href}

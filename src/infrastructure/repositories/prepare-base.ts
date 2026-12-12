@@ -18,6 +18,7 @@ type Sync = {
   sourceCommit?: string;
   resolvedFingerprint?: string;
 };
+
 async function untouched(path: string, conflicts: string[]) {
   const files = new Set(
     (
@@ -33,8 +34,10 @@ async function untouched(path: string, conflicts: string[]) {
       .filter(Boolean),
   );
   const hash = createHash("sha256");
+
   for (const file of [...files].sort().filter((f) => !conflicts.includes(f))) {
     hash.update(JSON.stringify(file));
+
     try {
       const full = await contained(path, file);
       const info = await lstat(full);
@@ -47,8 +50,10 @@ async function untouched(path: string, conflicts: string[]) {
       hash.update("deleted");
     }
   }
+
   return hash.digest("hex");
 }
+
 export async function synchronizeBase(
   repo: Repository,
   task: Task,
@@ -65,18 +70,23 @@ export async function synchronizeBase(
   await mkdir(root, { recursive: true });
   const statePath = join(root, `${task.id}.prepare.json`);
   let state: Sync | undefined;
+
   try {
     state = JSON.parse(await readFile(statePath, "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
+
   const save = () =>
     writeFile(statePath, JSON.stringify(state), { mode: 0o600 });
+
   if (state?.sourceCommit && state.source === task.sourceCommit) {
     if ((await gitText(path, ["rev-parse", "HEAD"])) !== state.sourceCommit)
       throw new Error(RepositoriesErrorCode.PREPARE_HEAD_CHANGED);
+
     return { sourceCommit: state.sourceCommit, baseCommit: state.baseCommit };
   }
+
   if (!state || state.source !== task.sourceCommit) {
     if (state && !state.sourceCommit)
       throw new Error(RepositoriesErrorCode.PREPARE_SOURCE_CHANGED);
@@ -105,7 +115,9 @@ export async function synchronizeBase(
     state = { source: task.sourceCommit, baseCommit, before };
     await save();
   }
+
   const head = await gitText(path, ["rev-parse", "HEAD"]);
+
   if (
     (await gitText(path, ["merge-base", head, state.baseCommit])) ===
     state.baseCommit
@@ -113,31 +125,38 @@ export async function synchronizeBase(
     // Reconcile a merge completed before the durable result was saved.
     state.sourceCommit = head;
     await save();
+
     return { sourceCommit: head, baseCommit: state.baseCommit };
   }
+
   if (head !== state.before)
     throw new Error(RepositoriesErrorCode.PREPARE_HEAD_CHANGED);
   let mergeHead: string | null = null;
+
   try {
     mergeHead = await gitText(path, ["rev-parse", "--verify", "MERGE_HEAD"]);
   } catch {
     /* No pending merge. */
   }
+
   if (!mergeHead) {
     if (await gitText(path, ["status", "--porcelain"]))
       throw new Error(RepositoriesErrorCode.PREPARE_DIRTY_WORKTREE);
+
     try {
       await gitText(path, ["merge", "--no-edit", state.baseCommit], signal);
     } catch (error) {
       if (!(await gitText(path, ["diff", "--name-only", "--diff-filter=U"])))
         throw error;
     }
+
     try {
       mergeHead = await gitText(path, ["rev-parse", "--verify", "MERGE_HEAD"]);
     } catch {
       /* Fast-forward or clean merge. */
     }
   }
+
   if (mergeHead) {
     if (mergeHead !== state.baseCommit)
       throw new Error(RepositoriesErrorCode.PREPARE_MERGE_COLLISION);
@@ -151,6 +170,7 @@ export async function synchronizeBase(
     await save();
     if ((await untouched(path, state.conflicts)) !== state.untouchedHash)
       throw new Error(RepositoriesErrorCode.CONFLICT_SCOPE_CHANGED);
+
     if (state.resolvedFingerprint) {
       if (
         (await fingerprintWorktree(path, [], state.source)) !==
@@ -165,6 +185,7 @@ export async function synchronizeBase(
           );
         await resolve(state.conflicts);
       }
+
       signal.throwIfAborted();
       if (
         (await untouched(path, state.conflicts)) !== state.untouchedHash ||
@@ -172,6 +193,7 @@ export async function synchronizeBase(
         (await gitText(path, ["rev-parse", "HEAD"])) !== state.before
       )
         throw new Error(RepositoriesErrorCode.CONFLICT_SCOPE_CHANGED);
+
       for (const file of state.conflicts) {
         try {
           const text = await readFile(await contained(path, file), "utf8");
@@ -181,6 +203,7 @@ export async function synchronizeBase(
           if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         }
       }
+
       state.resolvedFingerprint = await fingerprintWorktree(
         path,
         [],
@@ -188,6 +211,7 @@ export async function synchronizeBase(
       );
       await save();
     }
+
     if (
       (await gitText(path, ["diff", "--name-only", "-z"]))
         .split("\0")
@@ -202,6 +226,7 @@ export async function synchronizeBase(
       throw new Error(RepositoriesErrorCode.PREPARE_CONFLICTS_UNRESOLVED);
     await gitText(path, ["commit", "--no-edit"], signal);
   }
+
   state.sourceCommit = await gitText(path, ["rev-parse", "HEAD"]);
   await gitText(path, [
     "merge-base",
@@ -210,5 +235,6 @@ export async function synchronizeBase(
     state.sourceCommit,
   ]);
   await save();
+
   return { sourceCommit: state.sourceCommit, baseCommit: state.baseCommit };
 }

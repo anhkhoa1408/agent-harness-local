@@ -143,6 +143,7 @@ test("clarification and queued replan invalidate old completion before a new att
       nextStatus: "waiting_input" as const,
     },
   ];
+
   for (const status of ["queued", "paused", "running"] as const) {
     const clarified = taskFixture({
       stage: "analyze",
@@ -159,6 +160,7 @@ test("clarification and queued replan invalidate old completion before a new att
     ] as const)
       expect(state(nodes, s)).toBe("pending");
   }
+
   const replanning = pipelineProgress(task("plan", "queued"), attempts);
   expect(state(replanning, "implement")).toBe("pending");
   expect(state(replanning, "verify")).toBe("pending");

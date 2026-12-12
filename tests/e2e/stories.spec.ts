@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createTask } from "../support/e2e-ui";
+
 async function create(
   page: Page,
   title: string,
@@ -10,6 +11,7 @@ async function create(
     page.getByRole("button", { name: "Duyệt plan", exact: true }),
   ).toBeVisible();
 }
+
 test("shared PR selection, dependency validation, checkpoint pause, resume and completion", async ({
   page,
 }) => {

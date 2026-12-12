@@ -9,5 +9,6 @@ export const PlanOutputSchema = PlanSchema.extend({
 
 export function parsePlanOutput(value: unknown) {
   const plan = PlanOutputSchema.parse(value);
+
   return PlanSchema.parse({ ...plan, stories: plan.stories ?? undefined });
 }

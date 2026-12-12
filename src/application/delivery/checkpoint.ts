@@ -5,6 +5,7 @@ import type { ValidationPort } from "../validation";
 import { evidenceExclusions } from "../../domain/evidence";
 import { createDelivery } from "./service";
 import type { DeliveryDependencies, StoryCheckpoint } from "./types";
+
 export async function createStoryCheckpoint(
   store: ApplicationStore,
   io: DeliveryDependencies,
@@ -16,6 +17,7 @@ export async function createStoryCheckpoint(
   const { plan, storyId } = context;
   const prefix = `${task.id}:story:${plan.version}:${storyId}`;
   const head = await io.git.head(task.worktree!);
+
   if (head !== task.sourceCommit) {
     const fingerprint = await io.git.fingerprint(
       task.worktree!,
@@ -37,6 +39,7 @@ export async function createStoryCheckpoint(
     if (!known && !pending)
       throw new Error(ApplicationErrorCode.STORY_HEAD_CHANGED);
   }
+
   const delivery = await createDelivery(store, io, validation, {
     plan,
     effectPrefix: prefix,
@@ -67,6 +70,7 @@ export async function createStoryCheckpoint(
     path,
     type: "checkpoint",
   });
+
   return {
     commit: delivery.commit,
     checkpointPath: path,

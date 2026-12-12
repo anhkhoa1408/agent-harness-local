@@ -1,5 +1,6 @@
 import type { StageNode } from "@/domain/pipeline-progress";
 import { cn } from "@/lib/utils";
+
 export function StageIndicator({
   state,
   index,

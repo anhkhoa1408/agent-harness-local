@@ -4,9 +4,11 @@ import { randomUUID } from "node:crypto";
 import type { AgentClient } from "../../src/infrastructure/codex/client";
 import { type Plan } from "../../src/domain/contracts";
 import { planFixture } from "./task-fixture";
+
 export function createFixtureAgent(): AgentClient {
   const interruptedStories = new Set<string>();
   const repairAttempts = new Map<string, number>();
+
   return {
     listModels: async () => [
       { id: "fixture-strong", efforts: ["high"], isDefault: false },
@@ -33,6 +35,7 @@ export function createFixtureAgent(): AgentClient {
       onEvent({ type: "child", data: { ...child, parentThreadId: threadId } });
       onEvent({ type: "started", data: { threadId, turnId: "one" } });
       let result: unknown;
+
       if (stage === "discover") {
         result = {
           repositoryId: /repositoryId=([^;]+)/.exec(input.prompt)![1],
@@ -92,6 +95,7 @@ export function createFixtureAgent(): AgentClient {
               },
             ],
           });
+
           if (task.splitIntoStories) {
             const plan = result as Plan;
             plan.criteria.push({
@@ -143,6 +147,7 @@ export function createFixtureAgent(): AgentClient {
             interruptedStories.add(task.id);
             throw new Error("quota_exceeded");
           }
+
           if (task.requirement.includes("quota") && stage === "implement")
             throw new Error("quota_exceeded");
           if (
@@ -193,6 +198,7 @@ export function createFixtureAgent(): AgentClient {
               join(input.cwd, "second.cjs"),
               "module.exports=3\n",
             );
+
           if (
             context.plan.steps.some(
               (s: Plan["steps"][number]) =>
@@ -209,6 +215,7 @@ export function createFixtureAgent(): AgentClient {
                 : `module.exports=${value}\n`,
             );
           }
+
           result = {
             summary: "Fixture feature",
             needsReplan: false,
@@ -230,6 +237,7 @@ export function createFixtureAgent(): AgentClient {
             verdict: "pass",
           };
       }
+
       return { threadId, turnId: "one", result, usage: null, child };
     },
   };

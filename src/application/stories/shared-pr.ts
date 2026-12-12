@@ -62,6 +62,7 @@ export function completeSharedStory(
   const run = stories
     .listStoryRuns(task.id)
     .find((r) => r.storyId === e.activeStoryId)!;
+
   return store.atomic(() => {
     store.storyRuns.put(storyKey(run), {
       ...run,
@@ -119,6 +120,7 @@ export function completeSharedStory(
         data: { storyId: next?.id ?? null, aggregate: !next },
       },
     );
+
     return result;
   });
 }
@@ -134,6 +136,7 @@ export async function assertSharedHead(
   if (e?.selection.mode !== StoryMode.SHARED_PR || !task.worktree) return;
   const head = await repository.head(task.worktree);
   if (head === e.baselineCommit) return;
+
   if (delivery && e.aggregate) {
     const plan = stories.getExecutionPlan(task);
     const fingerprint = await repository.fingerprintWorktree(
@@ -156,5 +159,6 @@ export async function assertSharedHead(
     )
       return;
   }
+
   throw new Error(ApplicationErrorCode.STORY_HEAD_CHANGED);
 }

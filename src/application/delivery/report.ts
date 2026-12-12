@@ -1,5 +1,6 @@
 import type { Plan, Review } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
+
 export function renderReport(
   plan: Plan,
   checks: CheckResult[],

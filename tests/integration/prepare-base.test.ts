@@ -21,13 +21,16 @@ async function fixture(diverge = false) {
   await gitText(dir, ["clone", origin.root, root]);
   await gitText(root, ["config", "user.name", "Fixture"]);
   await gitText(root, ["config", "user.email", "fixture@example.test"]);
+
   if (diverge) {
     await writeFile(join(root, "app.txt"), "feature\n");
     await gitText(root, ["commit", "-am", "source feature"]);
   }
+
   const repo = await inspectRepository(root, "main", "origin");
   const task = taskFixture({ sourceCommit: repo.head });
   const path = await prepareWorktree(repo, task, join(dir, "worktrees"));
+
   return {
     origin,
     dir,
@@ -44,6 +47,7 @@ async function fixture(diverge = false) {
 
 test("prepare fetches current origin base into isolated worktree and retry keeps the same baseline", async () => {
   const f = await fixture();
+
   try {
     await writeFile(join(f.origin.root, "app.txt"), "remote update\n");
     await gitText(f.origin.root, ["commit", "-am", "remote"]);
@@ -88,6 +92,7 @@ test("prepare fetches current origin base into isolated worktree and retry keeps
 
 test("prepare resolves only conflict files, commits through worker and retains both branch histories", async () => {
   const f = await fixture(true);
+
   try {
     await writeFile(join(f.origin.root, "app.txt"), "base update\n");
     await gitText(f.origin.root, ["commit", "-am", "remote"]);
@@ -126,6 +131,7 @@ test("prepare resolves only conflict files, commits through worker and retains b
 
 test("prepare blocks dirty worktree instead of discarding feature edits", async () => {
   const f = await fixture();
+
   try {
     await writeFile(join(f.path, "app.txt"), "unfinished feature\n");
     await writeFile(join(f.origin.root, "app.txt"), "remote update\n");
@@ -149,6 +155,7 @@ test("prepare blocks dirty worktree instead of discarding feature edits", async 
 
 test("conflict resolver cannot modify unrelated files or leave markers and retry can resolve the pending merge", async () => {
   const f = await fixture(true);
+
   try {
     await writeFile(join(f.origin.root, "app.txt"), "remote update\n");
     await gitText(f.origin.root, ["commit", "-am", "remote"]);
@@ -193,6 +200,7 @@ test("conflict resolver cannot modify unrelated files or leave markers and retry
 
 test("prepare reports unavailable origin base and respects cancellation before touching Git state", async () => {
   const f = await fixture();
+
   try {
     const abort = new AbortController();
     abort.abort();
@@ -218,6 +226,7 @@ test("prepare reports unavailable origin base and respects cancellation before t
 
 test("retry after merge commit failure reuses worker-staged resolution without another AI call", async () => {
   const f = await fixture(true);
+
   try {
     await writeFile(join(f.origin.root, "app.txt"), "remote update\n");
     await gitText(f.origin.root, ["commit", "-am", "remote"]);
@@ -255,6 +264,7 @@ test("retry after merge commit failure reuses worker-staged resolution without a
 
 test("clean merge commit retry never calls conflict AI when there are no conflicted files", async () => {
   const f = await fixture(true);
+
   try {
     await writeFile(join(f.origin.root, "keep.txt"), "remote keep\n");
     await gitText(f.origin.root, ["commit", "-am", "remote"]);

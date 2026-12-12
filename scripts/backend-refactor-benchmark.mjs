@@ -23,20 +23,25 @@ const dashboard = new DashboardService({
   tasks: { list: () => tasks },
   attempts: { list: () => attempts },
 });
+
 function measure(name, fn) {
   fn();
   fn();
   const times = [];
+
   for (let i = 0; i < 7; i++) {
     const at = performance.now();
     fn();
     times.push(performance.now() - at);
   }
+
   times.sort((a, b) => a - b);
   console.log(JSON.stringify({ name, medianMs: times[3], samplesMs: times }));
 }
+
 measure("dashboard-1500-tasks-30000-attempts", () => dashboard.tasks());
 const store = openStore(":memory:");
+
 try {
   measure("record-crud-10000-cycles", () => {
     for (let i = 0; i < 10000; i++) {

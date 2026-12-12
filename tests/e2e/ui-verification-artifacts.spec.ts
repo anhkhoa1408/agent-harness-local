@@ -12,6 +12,7 @@ import { fingerprintWorktree } from "../../src/infrastructure/repositories/finge
 import { gitText } from "../../src/infrastructure/repositories/inspect";
 import { createTempRepo } from "../support/temp-repo";
 import { planFixture, taskFixture } from "../support/task-fixture";
+
 function render(
   component: "UiVerificationPlan" | "ScreenshotLinks",
   props: unknown,
@@ -21,6 +22,7 @@ function render(
     import { ${component} } from './src/components/organisms/task-detail/ui-verification.tsx';
     globalThis.React = React;
     console.log(renderToStaticMarkup(React.createElement(${component}, JSON.parse(process.argv[1]))));`;
+
   return execFileSync(
     process.execPath,
     [
@@ -40,6 +42,7 @@ test("selected UI plan is readable and real browser screenshot becomes frozen ve
 }) => {
   const f = await createTempRepo({ "app.js": "source" });
   const artifacts = await mkdtemp(join(tmpdir(), "browser-ui-evidence-"));
+
   try {
     const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
     const plan = planFixture({

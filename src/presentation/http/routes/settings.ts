@@ -1,5 +1,6 @@
 import { json } from "../http-response";
 import type { HttpRouteContext, HttpResourceRoute } from "../route-context";
+
 export function createSettingsRoute(
   context: HttpRouteContext,
 ): HttpResourceRoute {

@@ -27,6 +27,7 @@ export async function clearScreenshots(
     await rm(await contained(root, shot.path), { force: true });
   }
 }
+
 async function png(path: string) {
   if ((await stat(path)).size > ExecutionLimits.MAX_EVIDENCE_FILE_BYTES)
     throw new Error(ExecutionErrorCode.UI_IMAGE_TOO_LARGE);
@@ -43,12 +44,14 @@ async function png(path: string) {
     ) !== PngHeader.CHUNK_TYPE
   )
     throw new Error(ExecutionErrorCode.UI_INVALID_PNG);
+
   return {
     data,
     width: data.readUInt32BE(PngHeader.WIDTH_OFFSET),
     height: data.readUInt32BE(PngHeader.HEIGHT_OFFSET),
   };
 }
+
 export async function collectScreenshots(
   task: Task,
   plan: Plan,
@@ -59,6 +62,7 @@ export async function collectScreenshots(
   const folder = join(artifacts, "ui", randomUUID());
   await mkdir(folder, { recursive: true });
   const result: ScreenshotEvidence[] = [];
+
   for (const shot of plan.uiVerification?.screenshots ?? []) {
     if (!checks.some((c) => c.id === shot.checkId && c.status === "passed"))
       throw new Error(ExecutionErrorCode.UI_E2E_NOT_PASSED);
@@ -68,11 +72,14 @@ export async function collectScreenshots(
       actual.height !== shot.viewport.height
     )
       throw new Error(ExecutionErrorCode.UI_VIEWPORT_MISMATCH);
+
     const copy = async (name: string, data: Buffer): Promise<Image> => {
       const path = join(folder, name);
       await writeFile(path, data, { mode: 0o600, flag: "wx" });
+
       return { path, sha256: contentHash(data.toString("base64")) };
     };
+
     result.push({
       id: shot.id,
       viewport: shot.viewport,
@@ -86,12 +93,15 @@ export async function collectScreenshots(
         : null,
     });
   }
+
   return result;
 }
+
 export async function verifyImageEvidence(checks: CheckResult[]) {
   for (const check of checks.filter((c) => c.id.startsWith("ui:"))) {
     if (!check.imageEvidence?.length)
       throw new Error(ExecutionErrorCode.UI_EVIDENCE_MISSING);
+
     for (const image of check.imageEvidence) {
       try {
         const data = (await png(image.path)).data;

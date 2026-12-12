@@ -33,6 +33,7 @@ function fixture(patch: Partial<Task> = {}) {
   const plans = new PlanService(store, stories);
   const data = createRepositories(store);
   let sequence = 0;
+
   function execute(
     kind: ControlCommand["kind"],
     payload: unknown = {},
@@ -66,6 +67,7 @@ function fixture(patch: Partial<Task> = {}) {
       outcome: string;
     };
     expect(row.state).toBe("done");
+
     return {
       command,
       outcome: JSON.parse(row.outcome),
@@ -74,6 +76,7 @@ function fixture(patch: Partial<Task> = {}) {
         .map(({ type, data }) => ({ type, data })),
     };
   }
+
   return { store, task, stories, plans, execute };
 }
 

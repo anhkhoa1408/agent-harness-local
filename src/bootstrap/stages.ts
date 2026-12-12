@@ -11,12 +11,14 @@ import {
 } from "../infrastructure/context/preparation";
 import { systemRuntime } from "../infrastructure/runtime/system";
 export { unavailableHandlers } from "../application/pipeline/stages";
+
 export function createHandlers(
   store: Store,
   client: AgentClient,
   data: string,
 ) {
   const base = createStageContext(store, data);
+
   return handlers({
     ...base,
     executor: new StageAgentExecutor(

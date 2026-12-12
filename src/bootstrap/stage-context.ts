@@ -15,13 +15,16 @@ import {
 } from "../infrastructure/repositories/inspect";
 import { fingerprintWorktree } from "../infrastructure/repositories/fingerprint";
 import { createServices } from "./services";
+
 export function createStageContext(raw: Store, data: string) {
   const services = createServices(raw, data);
   const store = services.store;
   const storyService = services.stories;
   const planService = services.plans;
+
   const artifacts = (task: Task) => {
     const e = storyService.getExecution(task.id);
+
     return e?.selection.mode === StoryMode.SHARED_PR
       ? join(
           data,
@@ -32,6 +35,7 @@ export function createStageContext(raw: Store, data: string) {
         )
       : join(data, "artifacts", task.id);
   };
+
   const repository = (task: Task) => ({
     ...validation.repository(store.repositories.get(task.repositoryId)),
     head: task.sourceCommit,
@@ -53,6 +57,7 @@ export function createStageContext(raw: Store, data: string) {
       evidenceExclusions(plan),
       task.sourceCommit,
     );
+
   return {
     store,
     contextIO,

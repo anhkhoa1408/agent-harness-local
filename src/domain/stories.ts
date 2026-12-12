@@ -7,6 +7,7 @@ export function validateStories(plan: Plan): string[] {
   const errors: string[] = [];
   const ids = new Set(stories.map((s) => s.id));
   if (ids.size !== stories.length) errors.push("story_duplicate_id");
+
   for (const s of stories) {
     if (s.dependsOn.some((id) => !ids.has(id) || id === s.id))
       errors.push(`story_dependency:${s.id}`);
@@ -23,6 +24,7 @@ export function validateStories(plan: Plan): string[] {
       )
         errors.push(`story_mapping:${s.id}`);
   }
+
   for (const [key, source] of [
     ["criterionIds", plan.criteria],
     ["stepIds", plan.steps],
@@ -32,28 +34,36 @@ export function validateStories(plan: Plan): string[] {
         errors.push(`story_coverage:${item.id}`);
   const visiting = new Set<string>();
   const visited = new Set<string>();
+
   function visit(id: string): void {
     if (visiting.has(id)) {
       errors.push(DomainErrorCode.STORY_CYCLE);
+
       return;
     }
+
     if (visited.has(id)) return;
     visiting.add(id);
     stories.find((s) => s.id === id)?.dependsOn.forEach(visit);
     visiting.delete(id);
     visited.add(id);
   }
+
   stories.forEach((s) => visit(s.id));
+
   for (const step of plan.steps) {
     const owner = stories.find((s) => s.stepIds.includes(step.id));
+
     for (const dependency of step.dependsOn) {
       const other = stories.find((s) => s.stepIds.includes(dependency));
       if (!other || (other !== owner && !owner?.dependsOn.includes(other.id)))
         errors.push(`story_step_dependency:${step.id}`);
     }
   }
+
   return [...new Set(errors)];
 }
+
 export function selectedStories(plan: Plan, raw: StorySelection): Story[] {
   const selection = raw;
   if (selection.planVersion !== plan.version)
@@ -71,6 +81,7 @@ export function selectedStories(plan: Plan, raw: StorySelection): Story[] {
   const ordered: Story[] = [];
   if (remaining.some((s) => s.dependsOn.some((id) => !ids.has(id))))
     throw new Error(DomainErrorCode.STORY_DEPENDENCY_REQUIRED);
+
   while (remaining.length) {
     const index = remaining.findIndex((s) =>
       s.dependsOn.every((id) => ordered.some((o) => o.id === id)),
@@ -78,8 +89,10 @@ export function selectedStories(plan: Plan, raw: StorySelection): Story[] {
     if (index < 0) throw new Error(DomainErrorCode.STORY_CYCLE);
     ordered.push(...remaining.splice(index, 1));
   }
+
   return ordered;
 }
+
 function project(plan: Plan, stories: Story[], baselineCommit: string): Plan {
   const criterionIds = new Set(stories.flatMap((s) => s.criterionIds));
   const stepIds = new Set(stories.flatMap((s) => s.stepIds));
@@ -99,6 +112,7 @@ function project(plan: Plan, stories: Story[], baselineCommit: string): Plan {
         (!mappedCheckIds.has(c.id) || ["build", "typecheck"].includes(c.kind)),
     )
     .forEach((c) => checkIds.add(c.id));
+
   return {
     ...plan,
     stories: undefined,
@@ -115,6 +129,7 @@ function project(plan: Plan, stories: Story[], baselineCommit: string): Plan {
     uiVerification: screenshots.length ? { screenshots } : null,
   };
 }
+
 export function projectStoryPlan(
   plan: Plan,
   storyId: string,
@@ -122,8 +137,10 @@ export function projectStoryPlan(
 ): Plan {
   const story = plan.stories?.find((s) => s.id === storyId);
   if (!story) throw new Error(DomainErrorCode.STORY_NOT_FOUND);
+
   return project(plan, [story], baselineCommit);
 }
+
 export function projectSelectedPlan(
   plan: Plan,
   selection: StorySelection,

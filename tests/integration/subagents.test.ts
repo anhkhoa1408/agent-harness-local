@@ -71,6 +71,7 @@ function fixture(
     const m = JSON.parse(String(chunk));
     sent.push(m);
     if (!m.method || !m.id) return;
+
     if (options.bad === "preflight" && m.method === "thread/list") {
       output.write(
         JSON.stringify({
@@ -78,8 +79,10 @@ function fixture(
           error: { code: -32000, message: "cannot read runtime tree" },
         }) + "\n",
       );
+
       return;
     }
+
     if (m.method === "turn/start" && options.pendingStart) {
       options.onStart?.();
       setTimeout(() => {
@@ -91,8 +94,10 @@ function fixture(
           }) + "\n",
         );
       }, 15);
+
       return;
     }
+
     if (
       m.method === "thread/resume" &&
       m.params.threadId === "child" &&
@@ -110,10 +115,13 @@ function fixture(
           },
         }) + "\n",
       );
+
       return;
     }
+
     let result: unknown = {};
     if (m.method === "thread/settings/update") settingsUpdated = true;
+
     if (m.method === "thread/start" || m.method === "thread/resume") {
       const isChild = m.params.threadId === "child";
       const staleSettings =
@@ -149,6 +157,7 @@ function fixture(
         },
       };
     }
+
     if (m.method === "thread/list")
       result = {
         data:
@@ -178,6 +187,7 @@ function fixture(
       };
     if (m.method === "turn/start") result = { turn: { id: "parent-turn" } };
     output.write(JSON.stringify({ id: m.id, result }) + "\n");
+
     if (
       m.method === "thread/read" &&
       m.params.threadId === "child" &&
@@ -191,6 +201,7 @@ function fixture(
         turn: { id: "child-turn", status: "completed" },
       });
     }
+
     if (m.method === "turn/start")
       setTimeout(() => {
         if (options.parentError) {
@@ -203,13 +214,16 @@ function fixture(
               error: { message: options.parentError },
             },
           });
+
           return;
         }
+
         notify("item/started", {
           threadId: "parent",
           turnId: "parent-turn",
           item: { type: "userMessage" },
         });
+
         if (options.bad !== "missing") {
           if (!options.rolloutPath)
             notify("rawResponseItem/completed", {
@@ -244,7 +258,9 @@ function fixture(
             },
           });
         }
+
         if (options.pending && !options.completionRace) return;
+
         if (options.bad === "reuse") {
           oldStatus = "inProgress";
           notify(
@@ -265,6 +281,7 @@ function fixture(
             },
           );
         }
+
         if (options.bad === "extra")
           notify("item/completed", {
             threadId: "parent",
@@ -332,11 +349,13 @@ function fixture(
       packetPath: "/packets/a1.json",
     },
   } as DelegatedStageInput;
+
   return { client, agentInput, sent, notify };
 }
 
 test("fallback diagnostics in child commentary do not replace the stage JSON result", async () => {
   const f = fixture({ childCommentary: "context_mode_unavailable" });
+
   try {
     const events: import("../../src/infrastructure/codex/types").AgentEvent[] =
       [];
@@ -357,6 +376,7 @@ test("fallback diagnostics in child commentary do not replace the stage JSON res
 test("retains the actual parent runtime failure instead of hiding it as agent_failed", async () => {
   const message = "invalid_json_schema: Missing 'stories'";
   const f = fixture({ parentError: message });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -372,6 +392,7 @@ test("retains the actual parent runtime failure instead of hiding it as agent_fa
 
 test("native stage uses a persistent parent and verified clean-context child evidence", async () => {
   const f = fixture();
+
   try {
     const events: import("../../src/infrastructure/codex/types").AgentEvent[] =
       [];
@@ -441,6 +462,7 @@ test.each([
   "no-message",
 ])("rejects unsafe or fabricated child evidence: %s", async (bad) => {
   const f = fixture({ bad });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -459,6 +481,7 @@ test.each([false, true])(
   async (unconfirmed) => {
     const f = fixture({ pending: true, unconfirmed }),
       abort = new AbortController();
+
     try {
       const outcome = f.client.runDelegatedStage(
         f.agentInput,
@@ -493,6 +516,7 @@ test.each([
       delayed: true,
       childStartupError,
     });
+
     try {
       await expect(
         f.client.runDelegatedStage(
@@ -517,6 +541,7 @@ test("child metadata corruption is rejected without startup retries", async () =
       "failed to read thread: thread-store internal error: invalid session metadata",
     childStartupFailures: Infinity,
   });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -543,6 +568,7 @@ test("persistent child startup error keeps runtime excluded instead of accepting
     unconfirmed: true,
     pending: true,
   });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -560,6 +586,7 @@ test("already cancelled input does not start a parent", async () => {
   const f = fixture(),
     abort = new AbortController();
   abort.abort();
+
   try {
     await expect(
       f.client.runDelegatedStage(f.agentInput, () => {}, abort.signal),
@@ -574,6 +601,7 @@ test.each([false, true])(
   "parent cannot reactivate a previous stage child; cancellation includes that writer (native=%s)",
   async (nativeInteraction) => {
     const f = fixture({ bad: "reuse", nativeInteraction });
+
     try {
       await expect(
         f.client.runDelegatedStage(
@@ -595,6 +623,7 @@ test.each([false, true])(
 
 test("failure to inspect a resumed parent's tree retains unknown writer exclusion", async () => {
   const f = fixture({ bad: "preflight" });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -626,6 +655,7 @@ test("cancellation waits for a pending turn/start before confirming the parent s
     pendingStart: true,
     onStart: () => setTimeout(() => abort.abort(), 0),
   });
+
   try {
     await expect(
       f.client.runDelegatedStage(f.agentInput, () => {}, abort.signal),
@@ -643,6 +673,7 @@ test("cancellation waits for a pending turn/start before confirming the parent s
 
 test("child completion while its status is being read cannot lose the verification wakeup", async () => {
   const f = fixture({ pending: true, completionRace: true });
+
   try {
     const run = await f.client.runDelegatedStage(
       f.agentInput,
@@ -657,6 +688,7 @@ test("child completion while its status is being read cannot lose the verificati
 
 test("spawn event can precede durable child rollout creation", async () => {
   const f = fixture({ delayed: true });
+
   try {
     const run = await f.client.runDelegatedStage(
       f.agentInput,
@@ -671,6 +703,7 @@ test("spawn event can precede durable child rollout creation", async () => {
 
 test("an existing active parent is excluded before another turn can start", async () => {
   const f = fixture({ bad: "active-parent" });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -687,6 +720,7 @@ test("an existing active parent is excluded before another turn can start", asyn
 
 test("loaded parent permissions are updated and verified before review can spawn", async () => {
   const f = fixture({ bad: "sticky-sandbox" });
+
   try {
     const run = await f.client.runDelegatedStage(
       { ...f.agentInput, threadId: "parent" },
@@ -710,6 +744,7 @@ test("loaded parent permissions are updated and verified before review can spawn
 
 test("an acknowledged settings update can be briefly stale; spawn waits for verified permissions", async () => {
   const f = fixture({ bad: "sticky-sandbox", staleSettingsReads: 2 });
+
   try {
     const run = await f.client.runDelegatedStage(
       { ...f.agentInput, threadId: "parent" },
@@ -733,6 +768,7 @@ test("an acknowledged settings update can be briefly stale; spawn waits for veri
 
 test("persistent settings mismatch never starts a parent turn", async () => {
   const f = fixture({ bad: "sticky-sandbox", staleSettingsReads: Infinity });
+
   try {
     await expect(
       f.client.runDelegatedStage(
@@ -770,6 +806,7 @@ test("resumed local parent verifies native spawn from its durable rollout when r
     }) + "\n",
   );
   const f = fixture({ rolloutPath });
+
   try {
     const run = await f.client.runDelegatedStage(
       { ...f.agentInput, threadId: "parent" },

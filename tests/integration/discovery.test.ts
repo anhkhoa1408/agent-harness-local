@@ -14,6 +14,7 @@ test("planning snapshot preserves committed bytes instead of dirty local rules",
     "AGENTS.md": "  committed rule\n",
     "app.py": "print(1)\n",
   });
+
   try {
     const repo = await inspectRepository(f.root, "main", null);
     await writeFile(join(f.root, "AGENTS.md"), "dirty rule");
@@ -31,6 +32,7 @@ test("discovers committed Python source, preserving dirty original and never exe
     "app.py": 'print("hello")',
     "package.json": '{"scripts":{"postinstall":"touch PWNED"}}',
   });
+
   try {
     await writeFile(join(f.root, "app.py"), "dirty");
     const repo = await inspectRepository(f.root, "main", null);
@@ -48,6 +50,7 @@ test("discovers committed Python source, preserving dirty original and never exe
 });
 test("unborn repository is rejected", async () => {
   const root = await mkdtemp(join(tmpdir(), "unborn"));
+
   try {
     execFileSync("git", ["init"], { cwd: root, stdio: "ignore" });
     await expect(inspectRepository(root, "main", null)).rejects.toThrow();
