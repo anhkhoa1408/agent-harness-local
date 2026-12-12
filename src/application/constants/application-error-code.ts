@@ -37,6 +37,7 @@ export class ApplicationErrorCode {
   static readonly SOURCE_CHANGED_DURING_UI_VERIFY =
     "source_changed_during_ui_verify" as const;
   static readonly WORKER_ALREADY_RUNNING = "worker_already_running" as const;
+  static readonly WORKER_UNAVAILABLE = "worker_unavailable" as const;
   static readonly STORIES_REQUIRED = "stories_required" as const;
   static readonly IMMUTABLE_PLAN = "immutable_plan" as const;
   static readonly INVALID_COMMENT_TARGET = "invalid_comment_target" as const;

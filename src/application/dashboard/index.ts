@@ -38,6 +38,13 @@ export class DashboardService {
   task(id: string) {
     return this.store.tasks.get(id);
   }
+  // Same strictness as the worker lease (expires_at > now).
+  private workerOnline() {
+    const lease = this.store.health.get("worker");
+    return (
+      !!lease && this.runtime.now() - lease.at < WorkerLease.WORKER_LEASE_TTL_MS
+    );
+  }
   tasks() {
     const attemptsByTask = new Map<string, Attempt[]>();
     for (const attempt of this.store.attempts.list()) {
@@ -59,12 +66,8 @@ export class DashboardService {
     const command = this.validation.command({ ...(raw as object), taskId });
     if (command.expectedRevision !== task.revision)
       return { error: ApplicationErrorCode.REVISION_CONFLICT };
-    const health = this.store.health.get("worker");
-    if (
-      !health ||
-      this.runtime.now() - health.at > WorkerLease.WORKER_LEASE_TTL_MS
-    )
-      return { error: "worker_unavailable" as const };
+    if (!this.workerOnline())
+      return { error: ApplicationErrorCode.WORKER_UNAVAILABLE };
     return { accepted: this.store.commands.enqueue(command) };
   }
   async detail(taskId: string) {
@@ -106,10 +109,7 @@ export class DashboardService {
     const lease = this.store.health.get("worker");
     return {
       app: "ready",
-      worker:
-        lease && this.runtime.now() - lease.at < WorkerLease.WORKER_LEASE_TTL_MS
-          ? "online"
-          : "offline",
+      worker: this.workerOnline() ? "online" : "offline",
       heartbeat: lease?.at ?? null,
     };
   }
