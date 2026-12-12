@@ -1,4 +1,7 @@
-import { StoryMode } from "../domain/constants/story-mode";
+import {
+  stageArtifactSegments,
+  stageTaskSummary,
+} from "../application/pipeline";
 import { join } from "node:path";
 import type { Store } from "../infrastructure/persistence/store";
 import type { Task, Plan, Repository } from "../domain/contracts";
@@ -22,35 +25,19 @@ export function createStageContext(raw: Store, data: string) {
   const storyService = services.stories;
   const planService = services.plans;
 
-  const artifacts = (task: Task) => {
-    const e = storyService.getExecution(task.id);
-
-    return e?.selection.mode === StoryMode.SHARED_PR
-      ? join(
-          data,
-          "artifacts",
-          task.id,
-          `stories-v${e.selection.planVersion}`,
-          e.aggregate ? "aggregate" : e.activeStoryId!,
-        )
-      : join(data, "artifacts", task.id);
-  };
+  const artifacts = (task: Task) =>
+    join(
+      data,
+      ...stageArtifactSegments(task, storyService.getExecution(task.id)),
+    );
 
   const repository = (task: Task) => ({
     ...validation.repository(store.repositories.get(task.repositoryId)),
     head: task.sourceCommit,
   });
   const planOf = (task: Task) => storyService.getExecutionPlan(task);
-  const stageTask = (task: Task) => ({
-    id: task.id,
-    title: task.title,
-    requirement: task.requirement,
-    sourceCommit: task.sourceCommit,
-    planVersion: task.planVersion,
-    splitIntoStories: task.splitIntoStories,
-    storyId:
-      storyService.getExecution(task.id)?.activeStoryId ?? task.storyId ?? null,
-  });
+  const stageTask = (task: Task) =>
+    stageTaskSummary(task, storyService.getExecution(task.id));
   const fingerprint = (task: Task, plan: Plan) =>
     fingerprintWorktree(
       task.worktree!,

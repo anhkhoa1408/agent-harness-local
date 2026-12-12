@@ -8,3 +8,4 @@ export type {
   PipelineRepositoryPort,
 } from "./context";
 export { restoreInterruptedTasks } from "./recover-state";
+export { stageArtifactSegments, stageTaskSummary } from "./stage-projection";

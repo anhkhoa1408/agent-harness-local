@@ -3,14 +3,14 @@ import type { Store } from "../infrastructure/persistence/store";
 import type { AgentClient } from "../infrastructure/codex/types";
 import { StageAgentExecutor } from "../application/agent-execution";
 import { ModelService } from "../application/models";
-import { createHandlers as handlers } from "../application/pipeline/stages";
+import { createHandlers as handlers } from "../application/pipeline";
 import {
   contextIO,
   packetIO,
   supportsApproval,
 } from "../infrastructure/context/preparation";
 import { systemRuntime } from "../infrastructure/runtime/system";
-export { unavailableHandlers } from "../application/pipeline/stages";
+export { unavailableHandlers } from "../application/pipeline";
 
 export function createHandlers(
   store: Store,
