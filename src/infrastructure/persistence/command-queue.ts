@@ -1,10 +1,7 @@
 import { PersistenceErrorCode } from "./constants/persistence-error-code";
 import { transaction } from "./database";
-import {
-  ControlCommandSchema,
-  type Task,
-  type ControlCommand,
-} from "../validation/contracts";
+import { ControlCommandSchema } from "../validation/contracts";
+import type { Task, ControlCommand } from "../../domain/contracts";
 import type { DatabaseSync } from "node:sqlite";
 import { json, type RecordBodyRow as Row } from "./serialization";
 

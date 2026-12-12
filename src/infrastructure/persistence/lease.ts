@@ -79,19 +79,23 @@ export function releaseLease(db: DatabaseSync, lease: Lease) {
   ).run(lease.owner, lease.epoch);
 }
 
+// Store methods that write and must run under a valid lease. Typed against Store
+// so a renamed method fails to compile; a unit test classifies every method.
+export const fencedStoreMethods = [
+  "atomic",
+  "createTask",
+  "updateTask",
+  "addEvent",
+  "enqueue",
+  "nextCommand",
+  "finishCommand",
+  "putRecord",
+  "deleteRecord",
+  "removeRepository",
+] as const satisfies readonly (keyof Store)[];
+
 export function fencedStore(store: Store, lease: Lease, now = Date.now): Store {
-  const writes = new Set([
-    "atomic",
-    "createTask",
-    "updateTask",
-    "addEvent",
-    "enqueue",
-    "nextCommand",
-    "finishCommand",
-    "putRecord",
-    "deleteRecord",
-    "removeRepository",
-  ]);
+  const writes = new Set<string>(fencedStoreMethods);
 
   return new Proxy(store, {
     get(target, key) {

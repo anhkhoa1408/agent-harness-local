@@ -1,14 +1,17 @@
 import { RecordKind } from "./constants/record-kind";
-import type { ApplicationStore } from "../../application/ports";
+import type { ApplicationStore, RecordSlice } from "../../application/ports";
 import type { Store } from "./store";
+
+type SliceValue<Name extends keyof ApplicationStore> =
+  ApplicationStore[Name] extends RecordSlice<infer Value> ? Value : never;
 
 // Closures retain the supplied (possibly fenced) store and its transaction scope.
 export function createRepositories(store: Store): ApplicationStore {
-  function records<T>(kind: string) {
+  function records<Value>(kind: string): RecordSlice<Value> {
     return {
-      get: (id: string) => store.getRecord(kind, id) as T | null,
-      put: (id: string, value: T) => store.putRecord(kind, id, value),
-      list: () => store.listRecords(kind) as T[],
+      get: (id: string) => store.getRecord(kind, id) as Value | null,
+      put: (id: string, value: Value) => store.putRecord(kind, id, value),
+      list: () => store.listRecords(kind) as Value[],
       delete: (id: string) => store.deleteRecord(kind, id),
     };
   }
@@ -32,83 +35,35 @@ export function createRepositories(store: Store): ApplicationStore {
       finish: (...args) => store.finishCommand(...args),
     },
     registry: { remove: (id) => store.removeRepository(id) },
-    plans: records<NonNullable<ReturnType<ApplicationStore["plans"]["get"]>>>(
-      RecordKind.PLAN,
+    plans: records<SliceValue<"plans">>(RecordKind.PLAN),
+    repositories: records<SliceValue<"repositories">>(RecordKind.REPOSITORY),
+    settings: records<SliceValue<"settings">>(RecordKind.SETTINGS),
+    profiles: records<SliceValue<"profiles">>(RecordKind.PROFILE),
+    planComments: records<SliceValue<"planComments">>(RecordKind.PLAN_COMMENT),
+    storyRuns: records<SliceValue<"storyRuns">>(RecordKind.STORY_RUN),
+    storyExecutions: records<SliceValue<"storyExecutions">>(
+      RecordKind.STORY_EXECUTION,
     ),
-    repositories: records<
-      NonNullable<ReturnType<ApplicationStore["repositories"]["get"]>>
-    >(RecordKind.REPOSITORY),
-    settings: records<
-      NonNullable<ReturnType<ApplicationStore["settings"]["get"]>>
-    >(RecordKind.SETTINGS),
-    profiles: records<
-      NonNullable<ReturnType<ApplicationStore["profiles"]["get"]>>
-    >(RecordKind.PROFILE),
-    planComments: records<
-      NonNullable<ReturnType<ApplicationStore["planComments"]["get"]>>
-    >(RecordKind.PLAN_COMMENT),
-    storyRuns: records<
-      NonNullable<ReturnType<ApplicationStore["storyRuns"]["get"]>>
-    >(RecordKind.STORY_RUN),
-    storyExecutions: records<
-      NonNullable<ReturnType<ApplicationStore["storyExecutions"]["get"]>>
-    >(RecordKind.STORY_EXECUTION),
-    storyEvidence: records<
-      NonNullable<ReturnType<ApplicationStore["storyEvidence"]["get"]>>
-    >(RecordKind.STORY_EVIDENCE),
-    checks: records<NonNullable<ReturnType<ApplicationStore["checks"]["get"]>>>(
-      RecordKind.CHECKS,
+    storyEvidence: records<SliceValue<"storyEvidence">>(
+      RecordKind.STORY_EVIDENCE,
     ),
-    reviews: records<
-      NonNullable<ReturnType<ApplicationStore["reviews"]["get"]>>
-    >(RecordKind.REVIEW),
-    acceptance: records<
-      NonNullable<ReturnType<ApplicationStore["acceptance"]["get"]>>
-    >(RecordKind.ACCEPTANCE),
-    deliveries: records<
-      NonNullable<ReturnType<ApplicationStore["deliveries"]["get"]>>
-    >(RecordKind.DELIVERY),
-    effects: records<
-      NonNullable<ReturnType<ApplicationStore["effects"]["get"]>>
-    >(RecordKind.EFFECT),
-    artifacts: records<
-      NonNullable<ReturnType<ApplicationStore["artifacts"]["get"]>>
-    >(RecordKind.ARTIFACT),
-    analyses: records<
-      NonNullable<ReturnType<ApplicationStore["analyses"]["get"]>>
-    >(RecordKind.ANALYSIS),
-    bundles: records<
-      NonNullable<ReturnType<ApplicationStore["bundles"]["get"]>>
-    >(RecordKind.BUNDLE),
-    attempts: records<
-      NonNullable<ReturnType<ApplicationStore["attempts"]["get"]>>
-    >(RecordKind.ATTEMPT),
-    runtimes: records<
-      NonNullable<ReturnType<ApplicationStore["runtimes"]["get"]>>
-    >(RecordKind.RUNTIME),
-    parents: records<
-      NonNullable<ReturnType<ApplicationStore["parents"]["get"]>>
-    >(RecordKind.PARENT),
-    approvals: records<
-      NonNullable<ReturnType<ApplicationStore["approvals"]["get"]>>
-    >(RecordKind.APPROVAL),
-    health: records<NonNullable<ReturnType<ApplicationStore["health"]["get"]>>>(
-      RecordKind.HEALTH,
-    ),
-    ownership: records<
-      NonNullable<ReturnType<ApplicationStore["ownership"]["get"]>>
-    >(RecordKind.OWNERSHIP),
-    exclusions: records<
-      NonNullable<ReturnType<ApplicationStore["exclusions"]["get"]>>
-    >(RecordKind.EXCLUSION),
-    preparations: records<
-      NonNullable<ReturnType<ApplicationStore["preparations"]["get"]>>
-    >(RecordKind.PREPARATION),
-    answers: records<
-      NonNullable<ReturnType<ApplicationStore["answers"]["get"]>>
-    >(RecordKind.ANSWER),
-    sessions: records<
-      NonNullable<ReturnType<ApplicationStore["sessions"]["get"]>>
-    >(RecordKind.SESSION),
+    checks: records<SliceValue<"checks">>(RecordKind.CHECKS),
+    reviews: records<SliceValue<"reviews">>(RecordKind.REVIEW),
+    acceptance: records<SliceValue<"acceptance">>(RecordKind.ACCEPTANCE),
+    deliveries: records<SliceValue<"deliveries">>(RecordKind.DELIVERY),
+    effects: records<SliceValue<"effects">>(RecordKind.EFFECT),
+    artifacts: records<SliceValue<"artifacts">>(RecordKind.ARTIFACT),
+    analyses: records<SliceValue<"analyses">>(RecordKind.ANALYSIS),
+    bundles: records<SliceValue<"bundles">>(RecordKind.BUNDLE),
+    attempts: records<SliceValue<"attempts">>(RecordKind.ATTEMPT),
+    runtimes: records<SliceValue<"runtimes">>(RecordKind.RUNTIME),
+    parents: records<SliceValue<"parents">>(RecordKind.PARENT),
+    approvals: records<SliceValue<"approvals">>(RecordKind.APPROVAL),
+    health: records<SliceValue<"health">>(RecordKind.HEALTH),
+    ownership: records<SliceValue<"ownership">>(RecordKind.OWNERSHIP),
+    exclusions: records<SliceValue<"exclusions">>(RecordKind.EXCLUSION),
+    preparations: records<SliceValue<"preparations">>(RecordKind.PREPARATION),
+    answers: records<SliceValue<"answers">>(RecordKind.ANSWER),
+    sessions: records<SliceValue<"sessions">>(RecordKind.SESSION),
   };
 }

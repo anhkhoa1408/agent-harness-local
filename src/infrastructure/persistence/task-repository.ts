@@ -9,12 +9,8 @@ import {
 } from "../../domain/task-policy";
 import { randomUUID } from "node:crypto";
 import { transaction } from "./database";
-import {
-  NewTaskSchema,
-  TaskSchema,
-  type NewTask,
-  type Task,
-} from "../validation/contracts";
+import { NewTaskSchema, TaskSchema } from "../validation/contracts";
+import type { NewTask, Task } from "../../domain/contracts";
 import type { DatabaseSync } from "node:sqlite";
 import { json, type RecordBodyRow as Row } from "./serialization";
 

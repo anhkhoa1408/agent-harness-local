@@ -8,7 +8,7 @@ import type { ScreenshotEvidence } from "../../application/verification";
 import { mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Task, Plan } from "../validation/contracts";
+import type { Task, Plan } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
 type Image = ScreenshotEvidence["actual"];
 
