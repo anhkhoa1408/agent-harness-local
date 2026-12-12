@@ -3,10 +3,18 @@ import { StoryMode } from "../../domain/constants/story-mode";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
-import { planKey, storyKey } from "../../domain/utils/record-key";
+import {
+  commitEffectKey,
+  planKey,
+  storyKey,
+} from "../../domain/utils/record-key";
 import { selectedStories } from "../../domain/stories";
 import { evidenceExclusions } from "../../domain/evidence";
-import { ApplicationErrorCode, EventType } from "../constants/index";
+import {
+  ApplicationErrorCode,
+  EffectState,
+  EventType,
+} from "../constants/index";
 import type { Task } from "../../domain/contracts";
 import type { ApplicationStore, StoryRepositoryPort } from "../ports";
 import type { ValidationPort } from "../validation";
@@ -144,14 +152,11 @@ export async function assertSharedHead(
       evidenceExclusions(plan),
       task.sourceCommit,
     );
-    const effect = store.effects.get(`${task.id}:commit:${fingerprint}`) as {
-      state: string;
-      parent: string;
-      commit?: string;
-    } | null;
-    if (effect?.state === "confirmed" && effect.commit === head) return;
+    const effect = store.effects.get(commitEffectKey(task.id, fingerprint));
+    if (effect?.state === EffectState.CONFIRMED && effect.commit === head)
+      return;
     if (
-      effect?.state === "intent" &&
+      effect?.state === EffectState.INTENT &&
       effect.parent === e.baselineCommit &&
       (await repository.headParent(task.worktree)) === effect.parent &&
       (await repository.headMessage(task.worktree)) ===

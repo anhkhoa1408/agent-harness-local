@@ -17,3 +17,24 @@ export function storyKey(
 ): string {
   return `${run.featureId}:${run.planVersion}:${run.storyId}`;
 }
+
+export function commitEffectKey(prefix: string, fingerprint: string): string {
+  return `${prefix}:commit:${fingerprint}`;
+}
+
+export function pushEffectKey(
+  taskId: string,
+  commit: string,
+  branch: string,
+): string {
+  return `${taskId}:push:${commit}:${branch}`;
+}
+
+export function pullRequestEffectKey(
+  taskId: string,
+  commit: string,
+  branch: string,
+  targetBranch: string,
+): string {
+  return `${taskId}:pr:${commit}:${branch}:${targetBranch}`;
+}
