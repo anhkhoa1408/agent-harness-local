@@ -53,7 +53,7 @@ export function renewLease(
   }
   return false;
 }
-export function assertLease(db: DatabaseSync, lease: Lease, now = Date.now()) {
+function assertLease(db: DatabaseSync, lease: Lease, now = Date.now()) {
   if (
     !db
       .prepare(

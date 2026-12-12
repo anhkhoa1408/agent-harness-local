@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   collectScreenshots,
-  visualChecks,
   verifyImageEvidence,
 } from "../../src/infrastructure/execution/ui-verification";
+import { visualChecks } from "../../src/application/verification";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { gitText } from "../../src/infrastructure/repositories/inspect";
 import { createTempRepo } from "../support/temp-repo";

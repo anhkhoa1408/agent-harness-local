@@ -1,9 +1,4 @@
-import type {
-  Task,
-  Plan,
-  Repository,
-  StoryExecution,
-} from "../../domain/contracts";
+import type { Task, Plan, Repository } from "../../domain/contracts";
 import type { ApplicationStore } from "../ports";
 import type { ValidationPort } from "../validation";
 import type { StoryService } from "../stories";
@@ -24,9 +19,6 @@ export interface PipelineRepositoryPort {
     resolve: (conflicts: string[]) => Promise<void>,
   ): Promise<{ sourceCommit: string; baseCommit: string }>;
   diff(root: string, source: string): Promise<string>;
-}
-export interface ArtifactLayoutPort {
-  stageArtifacts(task: Task, execution: StoryExecution | null): string;
 }
 export type StageHandlerContext = {
   store: ApplicationStore;

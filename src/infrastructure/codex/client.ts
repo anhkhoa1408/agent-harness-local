@@ -15,7 +15,7 @@ import type {
   AgentEvent,
   AgentRun,
 } from "./types";
-export type { AgentClient, AgentInput, AgentEvent, AgentRun } from "./types";
+export type { AgentClient, AgentInput } from "./types";
 
 export class CodexClient implements AgentClient {
   constructor(

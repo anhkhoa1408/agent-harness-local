@@ -16,7 +16,6 @@ import { randomUUID } from "node:crypto";
 import { type Repository } from "../../domain/contracts";
 const exec = promisify(execFile);
 import { RepositoryRegistrationError } from "../../application/repositories";
-export { RepositoryRegistrationError } from "../../application/repositories";
 export async function gitText(
   root: string,
   args: string[],

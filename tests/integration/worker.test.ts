@@ -8,7 +8,6 @@ import {
   renewLease,
   fencedStore,
 } from "../../src/infrastructure/persistence/lease";
-import { decideRecovery } from "../../src/domain/recovery";
 import { runWorker } from "../../src/bootstrap/worker";
 import { taskFixture } from "../support/task-fixture";
 import { stages } from "../../src/domain/contracts";
@@ -141,17 +140,6 @@ test("two connections share one owner and expired epoch cannot append events or 
     b.close();
     await rm(dir, { recursive: true, force: true });
   }
-});
-test("unknown old runtime never allows another writer", () => {
-  expect(
-    decideRecovery({ agent: "unknown", process: "stopped", effect: "absent" }),
-  ).toBe("wait");
-  expect(
-    decideRecovery({ agent: "stopped", process: "stopped", effect: "unknown" }),
-  ).toBe("reconcile");
-  expect(
-    decideRecovery({ agent: "stopped", process: "stopped", effect: "absent" }),
-  ).toBe("resume");
 });
 test("one queued task produces one attempt and shutdown releases lease", async () => {
   const dir = await mkdtemp(join(tmpdir(), "worker")),

@@ -3,7 +3,6 @@ import { Parser } from "tap-parser";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import type { CheckSpec } from "../../domain/contracts";
 import type { EvidenceCounts as Counts } from "../../application/verification";
-export { evaluateCheck } from "../../domain/check-evidence";
 export async function parseEvidence(
   format: CheckSpec["reportFormat"],
   text: string,

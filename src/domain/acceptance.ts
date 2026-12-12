@@ -160,12 +160,3 @@ export function acceptanceErrors(
   }
   return errors;
 }
-export function canDeliver(
-  task: Task,
-  plan: Plan,
-  checks: CheckResult[],
-  review: Review,
-  fingerprint: string,
-): boolean {
-  return acceptanceErrors(task, plan, checks, review, fingerprint).length === 0;
-}

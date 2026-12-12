@@ -4,18 +4,16 @@ import { contained } from "../utils/contained-path";
 import { ExecutionErrorCode } from "./constants/execution-error-code";
 import { ExecutionLimits } from "./constants/execution-limits";
 
-import type { VisualReview } from "../../domain/contracts";
-import { visualChecks as mapVisualChecks } from "../../application/verification";
+import type { ScreenshotEvidence } from "../../application/verification";
 import { mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Task, Plan } from "../validation/contracts";
-import { VisualReviewSchema } from "../validation/contracts";
 import type { CheckResult } from "../../domain/evidence";
+type Image = ScreenshotEvidence["actual"];
 
 import { gitText } from "../repositories/inspect";
 
-export { evidenceExclusions } from "../../domain/evidence";
 export async function clearScreenshots(
   root: string,
   plan: Plan,
@@ -29,14 +27,6 @@ export async function clearScreenshots(
     await rm(await contained(root, shot.path), { force: true });
   }
 }
-type Image = { path: string; sha256: string };
-export type ScreenshotEvidence = {
-  id: string;
-  viewport: { width: number; height: number };
-  criterionIds: string[];
-  actual: Image;
-  reference: Image | null;
-};
 async function png(path: string) {
   if ((await stat(path)).size > ExecutionLimits.MAX_EVIDENCE_FILE_BYTES)
     throw new Error(ExecutionErrorCode.UI_IMAGE_TOO_LARGE);
@@ -112,20 +102,4 @@ export async function verifyImageEvidence(checks: CheckResult[]) {
       }
     }
   }
-}
-
-export function visualChecks(
-  task: Task,
-  plan: Plan,
-  fingerprint: string,
-  shots: ScreenshotEvidence[],
-  raw: VisualReview,
-) {
-  return mapVisualChecks(
-    task,
-    plan,
-    fingerprint,
-    shots,
-    VisualReviewSchema.parse(raw),
-  );
 }

@@ -6,6 +6,5 @@ export type {
   StageContext,
   StageHandlerContext,
   PipelineRepositoryPort,
-  ArtifactLayoutPort,
 } from "./context";
 export { restoreInterruptedTasks } from "./recover-state";

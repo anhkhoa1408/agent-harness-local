@@ -9,14 +9,7 @@ import { finished } from "node:stream/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { CommandSpec } from "../../domain/contracts";
-
-export type ProcessResult = {
-  exitCode: number | null;
-  signal: string | null;
-  stdoutPath: string;
-  stderrPath: string;
-  timedOut: boolean;
-};
+import type { ProcessResult } from "../../application/verification";
 export async function runProcess(
   command: CommandSpec,
   root: string,

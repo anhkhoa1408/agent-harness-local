@@ -89,4 +89,3 @@ export function createStageContext(raw: Store, data: string) {
     fingerprint,
   };
 }
-export type { StageContext } from "../application/pipeline/context";

@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 import type { LoginState, LoginService } from "../../application/system";
-export type { LoginState, LoginService } from "../../application/system";
 const state = (
   status: LoginState["status"],
   error: string | null = null,
