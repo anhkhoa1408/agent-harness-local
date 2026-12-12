@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { selectOption } from "../support/select";
 import { createTempRepo } from "../support/temp-repo";
+import { createTask, saveSettings } from "../support/e2e-ui";
 test("unavailable model is rejected; stale skill roots cannot override bundled context", async ({
   page,
 }) => {
@@ -50,12 +51,7 @@ test("unavailable model is rejected; stale skill roots cannot override bundled c
   await page.getByRole("button", { name: "Hủy task" }).click();
 });
 async function create(page: Page, requirement: string) {
-  await page.goto("/");
-  await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  await page.getByRole("button", { name: "Tạo task mới", exact: true }).click();
-  await page.getByLabel("Tên task").fill(`Feature ${requirement}`);
-  await page.getByLabel("Yêu cầu", { exact: true }).fill(requirement);
-  await page.getByRole("button", { name: "Tạo task" }).click();
+  await createTask(page, { title: `Feature ${requirement}`, requirement });
 }
 test("approval unlocks isolated implementation, repair, review and local report", async ({
   page,
@@ -211,8 +207,7 @@ test("settings hide catalog hint and effort badges, preserving models on save", 
   await expect(
     page.getByRole("combobox", { name: "Model review", exact: true }),
   ).toContainText("fixture-medium");
-  await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-  await expect(page.getByRole("status")).toContainText("Đã lưu cấu hình");
+  await saveSettings(page);
   const settings = await (await page.request.get("/api/settings")).json();
   expect(settings.models.plan.effort).toBe("high");
   expect(settings.models.review.effort).toBe("medium");

@@ -118,12 +118,12 @@ test("recent activity uses full width and filters tasks by repository", async ({
   await expect(
     activity.getByRole("heading", { name: "Task alpha", exact: true }),
   ).toBeVisible();
-  await expect(activity.getByText("1 task", { exact: true })).toBeVisible();
+  await expect(activity.getByText("1 / 1 task", { exact: true })).toBeVisible();
   await page.waitForTimeout(3200);
   await expect(activity.getByRole("link")).toHaveCount(1);
   await selectOption(page, "Lọc theo repository", "empty · main");
   await expect(activity.getByRole("link")).toHaveCount(0);
-  await expect(activity.getByText("0 task", { exact: true })).toBeVisible();
+  await expect(activity.getByText("0 / 0 task", { exact: true })).toBeVisible();
   await expect(
     activity.getByRole("heading", { name: "Repository chưa có task" }),
   ).toBeVisible();

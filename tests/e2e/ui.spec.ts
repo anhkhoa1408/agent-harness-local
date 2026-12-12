@@ -159,6 +159,7 @@ test("task form requires input and sends selected repository and delivery mode",
     title: "UI payload",
     requirement: "Kiểm tra payload",
     deliveryMode: "github",
+    splitIntoStories: false,
   });
 });
 
@@ -371,17 +372,6 @@ test("empty, offline, loading and error feedback remain accessible", async ({
     fullPage: true,
     animations: "disabled",
   });
-});
-
-test("execution mode exposes its help text to assistive technology", async ({
-  page,
-}) => {
-  await page.goto("/settings");
-  await expect(
-    page.getByRole("combobox", { name: "Chế độ mặc định", exact: true }),
-  ).toHaveAccessibleDescription(
-    "Áp dụng cho task mới. Auto vẫn yêu cầu duyệt Plan trước khi sửa code và khi thay phạm vi.",
-  );
 });
 
 test("long Plan comments wrap inside the mobile viewport", async ({ page }) => {

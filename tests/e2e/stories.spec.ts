@@ -1,16 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { createTask } from "../support/e2e-ui";
 async function create(
-  page: import("@playwright/test").Page,
+  page: Page,
   title: string,
   requirement = "stories feature",
 ) {
-  await page.goto("/");
-  await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  await page.getByRole("button", { name: "Tạo task mới", exact: true }).click();
-  await page.getByLabel("Tên task").fill(title);
-  await page.getByLabel("Yêu cầu", { exact: true }).fill(requirement);
-  await page.getByLabel("Chia thành stories để chọn").check();
-  await page.getByRole("button", { name: "Tạo task", exact: true }).click();
+  await createTask(page, { title, requirement, splitIntoStories: true });
   await expect(
     page.getByRole("button", { name: "Duyệt plan", exact: true }),
   ).toBeVisible();
