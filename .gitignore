@@ -8,3 +8,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_STORE
+# Claude Code personal settings
+.claude/settings.local.json
