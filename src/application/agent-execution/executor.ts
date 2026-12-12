@@ -7,10 +7,12 @@ import {
   applyEffortPolicy,
 } from "../../domain/model-policy";
 import type {
+  AgentEvent,
   AgentExecutionPort,
   DelegatedStageInput,
   OutputCodec,
 } from "../execution-contracts";
+import type { ModelChoice } from "../../domain/contracts";
 import type { ModelService } from "../models";
 import type { RuntimePort } from "../runtime";
 import type { RuntimeRecord } from "../ports";
@@ -23,6 +25,16 @@ import {
 import { RuntimeRecording } from "./recording";
 import { ApprovalBroker } from "./approval";
 import { composeInstructions, stageEnvelope } from "./packet";
+
+type AgentEventScope = {
+  taskId: string;
+  runtimeStage: Stage;
+  attemptId: string;
+  model: ModelChoice;
+  approvals: ApprovalBroker;
+  recordRuntime: (update: Partial<RuntimeRecord>) => void;
+};
+
 export class StageAgentExecutor {
   private readonly preparation: ContextPreparation;
   constructor(
@@ -81,10 +93,10 @@ export class StageAgentExecutor {
     const attempt = store.attempts
       .list()
       .find(
-        (a) =>
-          a.taskId === task.id &&
-          a.stage === runtimeStage &&
-          a.status === AttemptStatus.RUNNING,
+        (candidate) =>
+          candidate.taskId === task.id &&
+          candidate.stage === runtimeStage &&
+          candidate.status === AttemptStatus.RUNNING,
       );
     const attemptId = attempt?.id ?? this.runtime.id();
     const parent = store.parents.get(task.id);
@@ -124,7 +136,8 @@ export class StageAgentExecutor {
       parentModel,
       !!attempt,
     );
-    const runtime = (update: Partial<RuntimeRecord>) => recorder.update(update);
+    const recordRuntime = (update: Partial<RuntimeRecord>) =>
+      recorder.update(update);
     store.runtimes.put(task.id, {
       stage: runtimeStage,
       model,
@@ -145,47 +158,20 @@ export class StageAgentExecutor {
       approvals.start();
       const run = await client.runDelegatedStage(
         input,
-        (event) => {
-          if (event.type === "approval") {
-            approvals.handleRequest(event.data);
-          } else if (event.type === "parent") {
-            store.parents.put(task.id, {
-              threadId: event.data.threadId,
-              model: parentModel,
-            });
-            runtime({ threadId: event.data.threadId, parentModel });
-          } else if (event.type === "child") {
-            runtime({ child: event.data });
-            store.events.add(task.id, EventType.SUBAGENT_STARTED, {
-              stage: runtimeStage,
-              attemptId,
-              ...event.data,
-            });
-          } else if (event.type === "diagnostic") {
-            store.events.add(task.id, EventType.CONTEXT_MODE_UNAVAILABLE, {
-              stage: runtimeStage,
-              attemptId,
-              code: event.data.code,
-            });
-          } else if (event.type === "started") {
-            runtime({
-              threadId: event.data.threadId,
-              turnId: event.data.turnId,
-              parentModel,
-              state: "running",
-            });
-            store.events.add(task.id, EventType.AGENT_STARTED, {
-              stage: runtimeStage,
-              model,
-              ...event.data,
-            });
-          }
-        },
+        (event) =>
+          this.projectAgentEvent(event, {
+            taskId: task.id,
+            runtimeStage,
+            attemptId,
+            model,
+            approvals,
+            recordRuntime,
+          }),
         signal,
       );
       if (!run.child)
         throw new Error(ApplicationErrorCode.SUBAGENT_EVIDENCE_MISSING);
-      runtime({
+      recordRuntime({
         threadId: run.threadId,
         turnId: run.turnId,
         child: run.child,
@@ -195,7 +181,7 @@ export class StageAgentExecutor {
 
       return schema.parse(run.result);
     } catch (error) {
-      runtime({
+      recordRuntime({
         state:
           error instanceof Error &&
           error.message.includes(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN)
@@ -205,6 +191,46 @@ export class StageAgentExecutor {
       throw error;
     } finally {
       approvals.dispose();
+    }
+  }
+  // Mirrors agent events into approvals, runtime state, parent record and task events.
+  private projectAgentEvent(event: AgentEvent, scope: AgentEventScope) {
+    const { store } = this.context;
+    const { taskId, runtimeStage, attemptId, model, recordRuntime } = scope;
+
+    if (event.type === "approval") {
+      scope.approvals.handleRequest(event.data);
+    } else if (event.type === "parent") {
+      store.parents.put(taskId, {
+        threadId: event.data.threadId,
+        model: parentModel,
+      });
+      recordRuntime({ threadId: event.data.threadId, parentModel });
+    } else if (event.type === "child") {
+      recordRuntime({ child: event.data });
+      store.events.add(taskId, EventType.SUBAGENT_STARTED, {
+        stage: runtimeStage,
+        attemptId,
+        ...event.data,
+      });
+    } else if (event.type === "diagnostic") {
+      store.events.add(taskId, EventType.CONTEXT_MODE_UNAVAILABLE, {
+        stage: runtimeStage,
+        attemptId,
+        code: event.data.code,
+      });
+    } else if (event.type === "started") {
+      recordRuntime({
+        threadId: event.data.threadId,
+        turnId: event.data.turnId,
+        parentModel,
+        state: "running",
+      });
+      store.events.add(taskId, EventType.AGENT_STARTED, {
+        stage: runtimeStage,
+        model,
+        ...event.data,
+      });
     }
   }
 }
