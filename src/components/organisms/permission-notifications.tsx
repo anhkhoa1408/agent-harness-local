@@ -5,8 +5,8 @@ import { api } from "@/lib/api";
 import {
   notificationsSupported,
   pollApprovalNotifications,
-  type PendingApproval,
 } from "@/lib/approval-notifications";
+import type { PendingApproval } from "@/presentation/dto";
 
 export function PermissionNotifications() {
   const [permission, setPermission] = useState<

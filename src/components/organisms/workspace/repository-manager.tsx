@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Repository } from "@/presentation/dto";
-import type { TaskWithProgress } from "@/domain/pipeline-progress";
+import type { TaskWithProgress } from "@/presentation/dto";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
 import { Button } from "@/components/ui/button";
 import {

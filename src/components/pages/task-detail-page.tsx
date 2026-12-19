@@ -1,8 +1,6 @@
 "use client";
 import { TaskStories } from "@/components/organisms/task-detail/task-stories";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
-import { type Event, type ControlCommand } from "../../domain/contracts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,68 +11,14 @@ import { StatusBadge } from "@/components/molecules/status-badge";
 import { TaskDetailLayout } from "@/components/templates/task-detail-layout";
 import { ArrowLeft } from "lucide-react";
 import { Pipeline } from "@/components/organisms/pipeline";
-import { api } from "@/lib/api";
-import type { TaskDetailData } from "@/components/organisms/task-detail/types";
+import { useTaskDetail } from "@/components/organisms/task-detail/use-task-detail";
+import { taskReasonHelp } from "@/components/organisms/task-detail/reason-help";
 import { TaskRequests } from "@/components/organisms/task-detail/task-requests";
 import { TaskEvidence } from "@/components/organisms/task-detail/task-evidence";
 import { TaskTimeline } from "@/components/organisms/task-detail/task-timeline";
 
 export function TaskDetailPage({ id }: { id: string }) {
-  const [detail, setDetail] = useState<TaskDetailData | null>(null),
-    [events, setEvents] = useState<Event[]>([]),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    cursor = useRef(0);
-
-  async function load() {
-    try {
-      const [d, e] = await Promise.all([
-        api<TaskDetailData>(`tasks/${id}`),
-        api<Event[]>(`tasks/${id}/events?after=${cursor.current}`),
-      ]);
-      setDetail(d);
-
-      if (e.length) {
-        cursor.current = e.at(-1)!.seq;
-        setEvents((old) =>
-          [...old, ...e].filter(
-            (v, i, a) => a.findIndex((x) => x.seq === v.seq) === i,
-          ),
-        );
-      }
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-
-  const poll = useEffectEvent(load);
-  useEffect(() => {
-    void poll();
-    const timer = setInterval(() => void poll(), 1000);
-
-    return () => clearInterval(timer);
-  }, [id]);
-
-  async function command(kind: ControlCommand["kind"], payload: unknown = {}) {
-    if (!detail || busy) return;
-    setBusy(true);
-    setError("");
-
-    try {
-      const latest = await api<TaskDetailData>(`tasks/${id}`);
-      await api(`tasks/${id}/commands`, "POST", {
-        id: crypto.randomUUID(),
-        kind,
-        expectedRevision: latest.task.revision,
-        payload,
-      });
-      await load();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { detail, events, error, busy, command } = useTaskDetail(id);
 
   if (!detail)
     return (
@@ -158,23 +102,7 @@ export function TaskDetailPage({ id }: { id: string }) {
       {task.reason && (
         <FeedbackMessage tone="error">
           <strong>{task.reason}</strong>
-          <p>
-            {task.reason === "story_checkpoint"
-              ? "Checkpoint đã lưu. Bấm Tiếp tục để chạy story tiếp theo hoặc kiểm tra toàn feature."
-              : task.reason === "story_running"
-                ? "Story đang chạy trong task con. Mở task của story để xem tiến độ và duyệt quyền khi cần."
-                : task.reason.startsWith("story_dependency_not_integrated")
-                  ? "Tích hợp commit của story phụ thuộc vào nhánh đích, rồi bấm Tiếp tục."
-                  : task.reason.startsWith("story_child_attention")
-                    ? "Task con cần xử lý. Mở task của story, giải quyết nguyên nhân và tiếp tục feature."
-                    : task.reason === "runtime_state_unknown"
-                      ? "Runtime cũ chưa được xác nhận đã dừng. Cần đối chiếu process trước khi resume."
-                      : task.reason.includes("skill_")
-                        ? "Bộ skill đi kèm ứng dụng đang thiếu. Khôi phục thư mục skills từ repository rồi tiếp tục."
-                        : task.reason.includes("model_")
-                          ? "Kiểm tra cấu hình model và evidence trước khi tiếp tục."
-                          : "Xem evidence và cấu hình; giải quyết nguyên nhân trước khi tiếp tục."}
-          </p>
+          <p>{taskReasonHelp(task.reason)}</p>
           {task.stage === "deliver" && (
             <Button
               variant="outline"

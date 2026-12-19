@@ -1,4 +1,4 @@
-export type PendingApproval = { id: string; taskId: string; taskTitle: string };
+import type { PendingApproval } from "@/presentation/dto";
 
 // Keep notification handles across workspace navigation so later polls can close them.
 const notifications = new Map<string, Notification>();

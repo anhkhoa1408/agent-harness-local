@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/molecules/form-field";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
-import type {
-  TaskDetailData,
-  TaskCommand,
-} from "@/components/organisms/task-detail/types";
+import type { TaskCommand } from "@/components/organisms/task-detail/types";
+import type { TaskDetail } from "@/presentation/dto";
 
 export function TaskRequests({
   task,
@@ -16,7 +14,7 @@ export function TaskRequests({
   approvals,
   busy,
   command,
-}: Pick<TaskDetailData, "task" | "analysis" | "approvals"> & {
+}: Pick<TaskDetail, "task" | "analysis" | "approvals"> & {
   busy: boolean;
   command: TaskCommand;
 }) {

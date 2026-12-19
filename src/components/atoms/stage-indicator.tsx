@@ -1,4 +1,4 @@
-import type { StageNode } from "@/domain/pipeline-progress";
+import type { StageNode } from "@/presentation/dto";
 import { cn } from "@/lib/utils";
 
 export function StageIndicator({

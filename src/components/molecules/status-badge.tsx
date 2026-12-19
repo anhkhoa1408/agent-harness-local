@@ -1,5 +1,5 @@
 import type { Status } from "@/presentation/dto";
-import { statusLabel } from "@/lib/api";
+import { statusLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 

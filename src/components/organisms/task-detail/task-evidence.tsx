@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ScreenshotLinks } from "./ui-verification";
 import { TaskPlan } from "./task-plan";
-import type { TaskDetailData, TaskCommand } from "./types";
+import type { TaskCommand } from "./types";
+import type { TaskDetail } from "@/presentation/dto";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -12,7 +13,7 @@ export function TaskEvidence({
   busy,
   command,
 }: {
-  detail: TaskDetailData;
+  detail: TaskDetail;
   busy: boolean;
   command: TaskCommand;
 }) {

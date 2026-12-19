@@ -1,41 +1,38 @@
 "use client";
-import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Repository } from "@/presentation/dto";
-import type { TaskWithProgress } from "@/domain/pipeline-progress";
+import type { Repository, TaskWithProgress } from "@/presentation/dto";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
 import { api } from "@/lib/api";
+import { usePolling } from "@/lib/use-polling";
 import { NewTaskForm } from "@/components/organisms/workspace/new-task-form";
 import { RepositoryForm } from "@/components/organisms/workspace/repository-form";
 import { RepositoryManager } from "@/components/organisms/workspace/repository-manager";
 import { TaskList } from "@/components/organisms/workspace/task-list";
 import { WorkspaceOverview } from "@/components/organisms/workspace/workspace-overview";
+import { WorkspaceDialog } from "@/components/organisms/workspace/workspace-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+
+const workspacePollIntervalMs = 3000;
 
 export function WorkspacePage() {
-  const router = useRouter(),
-    [repos, setRepos] = useState<Repository[]>([]),
-    [tasks, setTasks] = useState<TaskWithProgress[]>([]),
-    [health, setHealth] = useState("offline"),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [configured, setConfigured] = useState(false),
-    [repoId, setRepoId] = useState(""),
-    [taskDialogOpen, setTaskDialogOpen] = useState(false),
-    [repoDialogOpen, setRepoDialogOpen] = useState(false),
-    [repositoryDraft, setRepositoryDraft] = useState({
-      path: "",
-      base: "main",
-      remote: "",
-    });
+  const router = useRouter();
+  const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [tasks, setTasks] = useState<TaskWithProgress[]>([]);
+  const [health, setHealth] = useState("offline");
+  // One error for the page and both dialogs: it shows in whichever is open.
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  const [repositoryId, setRepositoryId] = useState("");
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
+  const [repositoryDialogOpen, setRepositoryDialogOpen] = useState(false);
+  const [repositoryDraft, setRepositoryDraft] = useState({
+    path: "",
+    base: "main",
+    remote: "",
+  });
 
   function load() {
     return Promise.all([
@@ -44,67 +41,63 @@ export function WorkspacePage() {
       api<{ worker: string }>("health"),
       api<{ models?: unknown }>("settings"),
     ])
-      .then(([r, t, h, s]) => {
-        setRepos(r);
-        setTasks(t);
-        setHealth(h.worker);
-        setConfigured(!!s.models);
-        setRepoId((old) =>
-          r.some((repo) => repo.id === old) ? old : r[0]?.id || "",
+      .then(([nextRepositories, nextTasks, nextHealth, settings]) => {
+        setRepositories(nextRepositories);
+        setTasks(nextTasks);
+        setHealth(nextHealth.worker);
+        setConfigured(!!settings.models);
+        setRepositoryId((previous) =>
+          nextRepositories.some((repository) => repository.id === previous)
+            ? previous
+            : nextRepositories[0]?.id || "",
         );
       })
-      .catch((e: unknown) => {
-        setError(String(e));
+      .catch((loadError: unknown) => {
+        setError(String(loadError));
       });
   }
 
-  const poll = useEffectEvent(load);
-  useEffect(() => {
-    void poll();
-    const timer = setInterval(() => void poll(), 3000);
+  usePolling(load, workspacePollIntervalMs);
 
-    return () => clearInterval(timer);
-  }, []);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submitTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const f = new FormData(event.currentTarget);
+    const form = new FormData(event.currentTarget);
 
     try {
       const task = await api<TaskWithProgress>("tasks", "POST", {
-        repositoryId: repoId,
-        title: f.get("title"),
-        requirement: f.get("requirement"),
-        deliveryMode: f.get("deliveryMode"),
-        splitIntoStories: f.get("splitIntoStories") === "on",
+        repositoryId,
+        title: form.get("title"),
+        requirement: form.get("requirement"),
+        deliveryMode: form.get("deliveryMode"),
+        splitIntoStories: form.get("splitIntoStories") === "on",
       });
       router.push(`/tasks/${task.id}`);
-    } catch (e) {
-      setError(String(e));
+    } catch (submitError) {
+      setError(String(submitError));
     } finally {
       setBusy(false);
     }
   }
 
-  async function register(event: FormEvent<HTMLFormElement>) {
+  async function registerRepository(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    const f = new FormData(event.currentTarget);
+    const form = new FormData(event.currentTarget);
 
     try {
-      const repo = await api<Repository>("repositories", "POST", {
-        path: f.get("path"),
-        baseBranch: f.get("base"),
-        remote: f.get("remote") || null,
+      const repository = await api<Repository>("repositories", "POST", {
+        path: form.get("path"),
+        baseBranch: form.get("base"),
+        remote: form.get("remote") || null,
       });
       await load();
-      setRepoId(repo.id);
+      setRepositoryId(repository.id);
       setError("");
-      setRepoDialogOpen(false);
-    } catch (e) {
-      setError(String(e));
+      setRepositoryDialogOpen(false);
+    } catch (registerError) {
+      setError(String(registerError));
     } finally {
       setBusy(false);
     }
@@ -113,7 +106,7 @@ export function WorkspacePage() {
   return (
     <>
       <WorkspaceOverview tasks={tasks} health={health} />
-      {error && !taskDialogOpen && !repoDialogOpen && (
+      {error && !taskDialogOpen && !repositoryDialogOpen && (
         <FeedbackMessage tone="error">{error}</FeedbackMessage>
       )}
       {!configured && (
@@ -123,64 +116,56 @@ export function WorkspacePage() {
         </FeedbackMessage>
       )}
       <div className="flex flex-wrap gap-3">
-        <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>Tạo task mới</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <div className="space-y-2 pr-7">
-              <DialogTitle className="text-lg font-semibold">
-                Tạo task mới
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground">
-                Giao yêu cầu cho agent trên repository đã đăng ký.
-              </DialogDescription>
-            </div>
-            {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-            <NewTaskForm
-              repos={repos}
-              repoId={repoId}
-              onRepoChange={setRepoId}
-              onSubmit={submit}
-              busy={busy}
-              configured={configured}
-            />
-          </DialogContent>
-        </Dialog>
-        <Dialog open={repoDialogOpen} onOpenChange={setRepoDialogOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline">Đăng ký repository</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <div className="space-y-2 pr-7">
-              <DialogTitle className="text-lg font-semibold">
-                Đăng ký repository
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground">
-                Chọn repository Git local và nhánh nguồn để tạo task.
-              </DialogDescription>
-            </div>
-            {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-            <RepositoryForm
-              onSubmit={register}
-              busy={busy}
-              draft={repositoryDraft}
-              onDraftChange={(field, value) =>
-                setRepositoryDraft((old) => ({ ...old, [field]: value }))
-              }
-            />
-          </DialogContent>
-        </Dialog>
+        <WorkspaceDialog
+          open={taskDialogOpen}
+          onOpenChange={setTaskDialogOpen}
+          trigger={<Button>Tạo task mới</Button>}
+          title="Tạo task mới"
+          description="Giao yêu cầu cho agent trên repository đã đăng ký."
+          error={error}
+        >
+          <NewTaskForm
+            repos={repositories}
+            repoId={repositoryId}
+            onRepoChange={setRepositoryId}
+            onSubmit={submitTask}
+            busy={busy}
+            configured={configured}
+          />
+        </WorkspaceDialog>
+        <WorkspaceDialog
+          open={repositoryDialogOpen}
+          onOpenChange={setRepositoryDialogOpen}
+          trigger={<Button variant="outline">Đăng ký repository</Button>}
+          title="Đăng ký repository"
+          description="Chọn repository Git local và nhánh nguồn để tạo task."
+          error={error}
+        >
+          <RepositoryForm
+            onSubmit={registerRepository}
+            busy={busy}
+            draft={repositoryDraft}
+            onDraftChange={(field, value) =>
+              setRepositoryDraft((previous) => ({
+                ...previous,
+                [field]: value,
+              }))
+            }
+          />
+        </WorkspaceDialog>
         <RepositoryManager
-          repos={repos}
+          repos={repositories}
           tasks={tasks}
-          onRemove={async (repo) => {
-            await api(`repositories/${encodeURIComponent(repo.id)}`, "DELETE");
+          onRemove={async (repository) => {
+            await api(
+              `repositories/${encodeURIComponent(repository.id)}`,
+              "DELETE",
+            );
             await load();
           }}
         />
       </div>
-      <TaskList tasks={tasks} repos={repos} />
+      <TaskList tasks={tasks} repos={repositories} />
     </>
   );
 }
