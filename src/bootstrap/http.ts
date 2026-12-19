@@ -15,7 +15,6 @@ import { createHttpHandler as handler } from "../presentation/http/http";
 import { getCodexLogin } from "../infrastructure/codex/login";
 import { pickFolder } from "../infrastructure/system/folder-picker";
 import { bootstrapSession as bootstrap } from "../presentation/http/local-session";
-export { SettingsSchema } from "../infrastructure/validation/settings";
 
 export function createSessionService(raw: Store) {
   return new SessionService(

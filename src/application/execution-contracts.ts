@@ -9,6 +9,7 @@ export type DirectTurnInput = {
   write: boolean;
   executionMode?: "manual" | "auto";
   threadId?: string;
+  allowedCommands?: string[];
   delegation?: never;
 };
 export type DelegatedStageInput = Omit<DirectTurnInput, "delegation"> & {
@@ -49,6 +50,7 @@ export type AgentEvent =
       type: "completed";
       data: Pick<AgentRun, "threadId" | "turnId"> & Partial<AgentRun>;
     }
+  | { type: "denied"; data: { tool: string; input: unknown } }
   | { type: "error"; data: { message: string } };
 export interface AgentExecutionPort {
   runDirectTurn(

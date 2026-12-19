@@ -12,7 +12,6 @@ import type {
   VisualReview,
   ControlCommand,
 } from "../domain/contracts";
-import type { Settings } from "./models";
 import type {
   OutputCodec,
   MutationResult,
@@ -22,7 +21,6 @@ export interface ValidationPort {
   command(value: unknown): ControlCommand;
   plan(value: unknown): Plan;
   repository(value: unknown): Repository;
-  settings(value: unknown): Settings;
   newTask(value: unknown): NewTask;
   models(value: unknown): ModelMap;
   comment(value: unknown): Omit<PlanComment, "id" | "taskId" | "at">;

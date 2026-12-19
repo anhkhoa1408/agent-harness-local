@@ -6,7 +6,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   });
 });
 
-for (const path of ["/", "/settings", "/tasks/not-signed-in"]) {
+for (const path of ["/", "/tasks/not-signed-in"]) {
   test(`signed-out visitor to ${path} sees only the centered login button`, async ({
     page,
   }) => {

@@ -6,7 +6,6 @@ import type { HttpRouteContext } from "./route-context";
 import { authorize } from "./local-session";
 import { json, httpErrorResponse } from "./http-response";
 import { createSystemRoute } from "./routes/system";
-import { createSettingsRoute } from "./routes/settings";
 import { createRepositoriesRoute } from "./routes/repositories";
 import { createTasksRoute } from "./routes/tasks";
 import { createArtifactsRoute } from "./routes/artifacts";
@@ -14,7 +13,6 @@ import { createArtifactsRoute } from "./routes/artifacts";
 export function createHttpHandler(context: HttpRouteContext) {
   const routes = [
     createSystemRoute(context),
-    createSettingsRoute(context),
     createRepositoriesRoute(context),
     createTasksRoute(context),
     createArtifactsRoute(context),

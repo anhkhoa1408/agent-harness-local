@@ -13,6 +13,10 @@ import type { ApplicationStore } from "../ports";
 import type { RuntimePort, Lease } from "../runtime";
 import type { ValidationPort } from "../validation";
 import type { PlanService } from "../planning";
+import type {
+  ProviderResolution,
+  ProviderResolutionResult,
+} from "../providers";
 import { StoryService, storyKey } from "../stories";
 
 import { applyEffortPolicy } from "../../domain/model-policy";
@@ -26,6 +30,12 @@ import { workerEvent as event } from "./events";
 import { restoreInterruptedTasks } from "./recover-state";
 import { processControlCommand } from "./control-commands";
 import { executeStageAttempt, findStoryRun } from "./attempt-execution";
+import {
+  blockWithoutProvider,
+  needsInitialProviders,
+  providerResolvedEvent,
+  resolvesOnCommand,
+} from "./provider-assignment";
 export interface WorkerLeasePort {
   claim(owner: string, now: number, ttl: number): Lease | null;
   renew(lease: Lease, now: number, ttl: number): boolean;
@@ -38,12 +48,24 @@ export interface WorkerLeasePort {
   };
 }
 type WorkerScope = ReturnType<WorkerLeasePort["scope"]>;
+type PendingProviders = {
+  task: Task;
+  resolution: ProviderResolutionResult;
+};
 const storyRunStages: readonly Task["stage"][] = [
   PipelineStage.IMPLEMENT,
   PipelineStage.REPAIR,
   PipelineStage.VERIFY,
   PipelineStage.REVIEW,
 ];
+
+// Oldest queued task first; the claim and its provider peek share this rule.
+function nextQueuedTask(store: ApplicationStore) {
+  return store.tasks
+    .list()
+    .reverse()
+    .find((task) => task.status === TaskStatus.QUEUED);
+}
 
 export class WorkerRuntime {
   private active: ActiveStageAttempt | null = null;
@@ -53,6 +75,7 @@ export class WorkerRuntime {
     private readonly runtime: RuntimePort,
     private readonly validation: ValidationPort,
     private readonly signal: AbortSignal,
+    private readonly providerResolution?: ProviderResolution,
   ) {}
   async run() {
     const { runtime, signal } = this;
@@ -74,13 +97,21 @@ export class WorkerRuntime {
 
     try {
       while (!signal.aborted && !this.lost) {
-        this.processPendingCommands(scope);
+        await this.processPendingCommands(scope);
 
         if (signal.aborted) break;
         await this.reconcileRunningFeatures(scope);
 
         if (!this.active && !store.exclusions.list().length) {
-          const claimed = this.claimNextQueuedTask(scope, lease, bootId);
+          const pending = await this.resolveNextQueuedTask(store);
+
+          if (signal.aborted) break;
+          const claimed = this.claimNextQueuedTask(
+            scope,
+            lease,
+            bootId,
+            pending,
+          );
 
           if (claimed) this.startAttempt(scope, bootId, claimed);
         }
@@ -122,11 +153,17 @@ export class WorkerRuntime {
         });
     });
   }
-  private processPendingCommands(scope: WorkerScope) {
+  private async processPendingCommands(scope: WorkerScope) {
     const { store, storyService, planService } = scope;
     let command;
 
-    while ((command = store.commands.next()))
+    while ((command = store.commands.next())) {
+      // Availability checks are async: finish them before any SQLite write.
+      const providerResolution =
+        this.providerResolution && resolvesOnCommand(store, command)
+          ? await this.providerResolution.resolve(this.signal)
+          : undefined;
+
       processControlCommand(
         store,
         storyService,
@@ -135,7 +172,23 @@ export class WorkerRuntime {
         command,
         this.validation,
         this.runtime,
+        providerResolution,
       );
+    }
+  }
+  // Peeks the task the next claim would take and, when it is brand-new, runs
+  // the async availability checks before the claim transaction.
+  private async resolveNextQueuedTask(
+    store: ApplicationStore,
+  ): Promise<PendingProviders | null> {
+    if (!this.providerResolution) return null;
+
+    const next = nextQueuedTask(store);
+
+    if (!next || !needsInitialProviders(store, next)) return null;
+    const resolution = await this.providerResolution.resolve(this.signal);
+
+    return { task: next, resolution };
   }
   private async reconcileRunningFeatures(scope: WorkerScope) {
     const { store, storyService } = scope;
@@ -157,17 +210,38 @@ export class WorkerRuntime {
     scope: WorkerScope,
     lease: Lease,
     bootId: string | null,
+    pending: PendingProviders | null,
   ) {
     const { store, storyService } = scope;
     const { runtime } = this;
 
     return store.atomic(() => {
-      const next = store.tasks
-        .list()
-        .reverse()
-        .find((task) => task.status === TaskStatus.QUEUED);
+      let next = nextQueuedTask(store);
 
       if (!next) return null;
+
+      if (this.providerResolution && needsInitialProviders(store, next)) {
+        // The peeked task changed since its checks ran: the next tick resolves again.
+        if (
+          pending?.task.id !== next.id ||
+          pending.task.revision !== next.revision
+        )
+          return null;
+
+        if (!pending.resolution.assignment) {
+          blockWithoutProvider(store, next, pending.resolution);
+
+          return null;
+        }
+
+        next = store.tasks.update(
+          next.id,
+          next.revision,
+          { providers: pending.resolution.assignment },
+          providerResolvedEvent(pending.resolution),
+        );
+      }
+
       const abort = new AbortController();
       const execution = storyService.getExecution(next.id);
       const attempt: Attempt = {

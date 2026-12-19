@@ -1,5 +1,6 @@
 import { PipelineStage } from "./constants/pipeline-stage";
 import { ModelDefaults } from "./constants/model-defaults";
+import { TaskReason } from "./constants/task-reason";
 import {
   aiStages,
   type AiStage,
@@ -49,7 +50,8 @@ export function resolveModel(
   const configured = task[stage] ?? defaults[stage] ?? defaultModels()[stage];
   const choice = { model: configured.model, effort: stageEffort(stage) };
   const model = catalog.find((modelInfo) => modelInfo.id === choice.model);
-  if (!model) throw new Error(`model_unavailable: ${choice.model}`);
+  if (!model)
+    throw new Error(`${TaskReason.MODEL_UNAVAILABLE}: ${choice.model}`);
   if (!model.efforts.includes(choice.effort))
     throw new Error(`effort_unavailable: ${choice.effort}`);
 

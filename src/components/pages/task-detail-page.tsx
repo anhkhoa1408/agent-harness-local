@@ -13,6 +13,7 @@ import { ArrowLeft } from "lucide-react";
 import { Pipeline } from "@/components/organisms/pipeline";
 import { useTaskDetail } from "@/components/organisms/task-detail/use-task-detail";
 import { taskReasonHelp } from "@/components/organisms/task-detail/reason-help";
+import { providerModeSummary } from "@/components/organisms/task-detail/route-label";
 import { TaskRequests } from "@/components/organisms/task-detail/task-requests";
 import { TaskEvidence } from "@/components/organisms/task-detail/task-evidence";
 import { TaskTimeline } from "@/components/organisms/task-detail/task-timeline";
@@ -28,6 +29,7 @@ export function TaskDetailPage({ id }: { id: string }) {
     );
   const { task, analysis, delivery } = detail;
   const terminal = ["completed", "cancelled"].includes(task.status);
+  const providerSummary = providerModeSummary(task.providers);
 
   return (
     <>
@@ -48,6 +50,11 @@ export function TaskDetailPage({ id }: { id: string }) {
           <p className="mt-2 break-all text-xs text-muted-foreground">
             {task.branch}
           </p>
+          {providerSummary && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {providerSummary}
+            </p>
+          )}
         </div>
         {delivery?.mode === "local" ? (
           <Badge variant="outline" className="border-primary/30 text-primary">
@@ -151,7 +158,9 @@ export function TaskDetailPage({ id }: { id: string }) {
       />
       <TaskDetailLayout
         primary={<TaskEvidence detail={detail} busy={busy} command={command} />}
-        timeline={<TaskTimeline events={events} />}
+        timeline={
+          <TaskTimeline events={events} executionMode={task.executionMode} />
+        }
       />
     </>
   );

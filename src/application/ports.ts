@@ -10,12 +10,14 @@ import type {
   Review,
   Analysis,
   ModelChoice,
+  ModelMap,
+  ExecutionMode,
   Stage,
   ControlCommand,
   Event,
 } from "../domain/contracts";
+import type { ProviderId } from "../domain/constants/provider";
 import type { CheckResult } from "../domain/evidence";
-import type { Settings } from "./models";
 import type { Bundle, NativeChildResult } from "./execution-contracts";
 import type { Attempt } from "./pipeline-contracts";
 export type Delivery = {
@@ -63,6 +65,8 @@ export type RuntimeRecord = {
     | { threadId: string; parentThreadId: string; model: ModelChoice };
   parentModel?: ModelChoice;
   usage?: unknown;
+  provider?: ProviderId;
+  routeReason?: string;
 };
 export type ParentRecord = { threadId: string; model?: ModelChoice };
 export type ApprovalRecord = {
@@ -86,6 +90,8 @@ export type PreparationRecord = {
   baseCommit: string;
 };
 export type AnswerRecord = { answer: string; at: number };
+// Legacy rows from the removed Settings page; stored but no longer read.
+export type SettingsRecord = { models: ModelMap; executionMode: ExecutionMode };
 export type SessionRecord = { csrf: string; expiresAt: number };
 // Typed key/value slice over one record kind. A type only, not a base repository.
 export type RecordSlice<Value> = {
@@ -122,7 +128,7 @@ export interface ApplicationStore extends UnitOfWork {
   registry: { remove(repositoryId: string): string[] };
   plans: RecordSlice<Plan>;
   repositories: RecordSlice<Repository>;
-  settings: RecordSlice<Settings>;
+  settings: RecordSlice<SettingsRecord>;
   profiles: RecordSlice<RepoProfile>;
   planComments: RecordSlice<PlanComment>;
   storyRuns: RecordSlice<StoryRun>;

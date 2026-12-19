@@ -61,6 +61,12 @@ export const TaskSchema = NewTaskSchema.extend({
   worktree: z.string().nullable(),
   branch: z.string().min(1),
   resumeStage: StageSchema.nullable(),
+  providers: z
+    .object({
+      mode: z.enum(["split", "claude_only", "codex_only"]),
+      selfReview: z.boolean(),
+    })
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 }) satisfies z.ZodType<Task>;

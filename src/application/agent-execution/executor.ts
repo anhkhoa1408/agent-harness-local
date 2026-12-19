@@ -1,7 +1,10 @@
 import { AttemptStatus } from "../../domain/constants/attempt-status";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
+import { Provider, type ProviderId } from "../../domain/constants/provider";
+import { providerForStage } from "../../domain/provider-policy";
+import { planKey } from "../../domain/utils/record-key";
 import { ApplicationErrorCode, EventType } from "../constants/index";
-import type { Task, AiStage, Stage } from "../../domain/contracts";
+import type { Task, AiStage, Stage, Plan } from "../../domain/contracts";
 import {
   parentAgentModel as parentModel,
   applyEffortPolicy,
@@ -10,6 +13,7 @@ import type {
   AgentEvent,
   AgentExecutionPort,
   DelegatedStageInput,
+  DirectTurnInput,
   OutputCodec,
 } from "../execution-contracts";
 import type { ModelChoice } from "../../domain/contracts";
@@ -25,12 +29,16 @@ import {
 import { RuntimeRecording } from "./recording";
 import { ApprovalBroker } from "./approval";
 import { composeInstructions, stageEnvelope } from "./packet";
+import { allowedCommands } from "./allowed-commands";
+import { DeniedInputLimit } from "./constants";
 
 type AgentEventScope = {
   taskId: string;
   runtimeStage: Stage;
   attemptId: string;
   model: ModelChoice;
+  provider: ProviderId;
+  routeReason: string | undefined;
   approvals: ApprovalBroker;
   recordRuntime: (update: Partial<RuntimeRecord>) => void;
 };
@@ -43,6 +51,7 @@ export class StageAgentExecutor {
       AgentExecutionPort,
       "runDelegatedStage" | "respondToApproval"
     >,
+    private readonly claude: Pick<AgentExecutionPort, "runDirectTurn">,
     private readonly models: ModelService,
     io: ContextPort,
     private readonly packets: PacketPort,
@@ -77,13 +86,22 @@ export class StageAgentExecutor {
           options,
         ),
       );
-    task = { ...task, models: applyEffortPolicy(task.models) };
-    const model = await this.models.resolveAttempt(
-      stage,
-      task.models,
-      parentModel,
-    );
     const runtimeStage = options.runtimeStage ?? stage;
+    const plan = store.plans.get(
+      planKey(task.id, task.approvedPlanVersion ?? task.planVersion),
+    );
+    const { provider, model, routeReason } = await this.chooseModel(
+      task,
+      stage,
+      runtimeStage,
+      plan,
+    );
+
+    if (stage === PipelineStage.REVIEW && task.providers?.selfReview)
+      store.events.add(task.id, EventType.SELF_REVIEW, {
+        stage: runtimeStage,
+        provider,
+      });
     const bundle = await this.preparation.bundle(
       task,
       stage,
@@ -99,8 +117,9 @@ export class StageAgentExecutor {
           candidate.status === AttemptStatus.RUNNING,
       );
     const attemptId = attempt?.id ?? this.runtime.id();
-    const parent = store.parents.get(task.id);
-    const input: DelegatedStageInput = {
+    const claudeRun = provider === Provider.CLAUDE;
+    const parent = claudeRun ? null : store.parents.get(task.id);
+    const base: DirectTurnInput = {
       cwd: task.worktree!,
       model,
       instructions: composeInstructions(bundle),
@@ -109,6 +128,9 @@ export class StageAgentExecutor {
       executionMode: task.executionMode,
       write:
         stage === PipelineStage.IMPLEMENT || stage === PipelineStage.REPAIR,
+    };
+    const input: DelegatedStageInput = {
+      ...base,
       threadId: parent?.threadId,
       delegation: {
         stage: runtimeStage,
@@ -116,24 +138,28 @@ export class StageAgentExecutor {
         packetPath: this.packets.path(artifacts(task), attemptId),
       },
     };
-    await this.packets.write(input.delegation.packetPath, {
-      instructions: input.instructions,
-      input: context,
-      outputSchema: stageEnvelope(input),
-    });
-    store.artifacts.put(attemptId, {
-      id: attemptId,
-      taskId: task.id,
-      path: input.delegation!.packetPath,
-      type: "context",
-    });
+
+    if (!claudeRun) {
+      await this.packets.write(input.delegation.packetPath, {
+        instructions: input.instructions,
+        input: context,
+        outputSchema: stageEnvelope(input),
+      });
+      store.artifacts.put(attemptId, {
+        id: attemptId,
+        taskId: task.id,
+        path: input.delegation.packetPath,
+        type: "context",
+      });
+    }
+
     const recorder = new RuntimeRecording(
       store,
       task.id,
       attemptId,
       bundle.hash,
       model,
-      parentModel,
+      claudeRun ? model : parentModel,
       !!attempt,
     );
     const recordRuntime = (update: Partial<RuntimeRecord>) =>
@@ -145,6 +171,8 @@ export class StageAgentExecutor {
       attemptId,
       state: "preparing",
       threadId: parent?.threadId ?? null,
+      provider,
+      routeReason,
     });
     const approvals = new ApprovalBroker(
       store,
@@ -155,22 +183,37 @@ export class StageAgentExecutor {
     );
 
     try {
-      approvals.start();
-      const run = await client.runDelegatedStage(
-        input,
-        (event) =>
-          this.projectAgentEvent(event, {
-            taskId: task.id,
-            runtimeStage,
-            attemptId,
-            model,
-            approvals,
-            recordRuntime,
-          }),
-        signal,
-      );
-      if (!run.child)
-        throw new Error(ApplicationErrorCode.SUBAGENT_EVIDENCE_MISSING);
+      const onEvent = (event: AgentEvent) =>
+        this.projectAgentEvent(event, {
+          taskId: task.id,
+          runtimeStage,
+          attemptId,
+          model,
+          provider,
+          routeReason,
+          approvals,
+          recordRuntime,
+        });
+      let run;
+
+      if (claudeRun) {
+        run = await this.claude.runDirectTurn(
+          {
+            ...base,
+            allowedCommands: allowedCommands(plan),
+            delegation: undefined,
+          },
+          onEvent,
+          signal,
+        );
+      } else {
+        approvals.start();
+        run = await client.runDelegatedStage(input, onEvent, signal);
+
+        if (!run.child)
+          throw new Error(ApplicationErrorCode.SUBAGENT_EVIDENCE_MISSING);
+      }
+
       recordRuntime({
         threadId: run.threadId,
         turnId: run.turnId,
@@ -192,6 +235,34 @@ export class StageAgentExecutor {
     } finally {
       approvals.dispose();
     }
+  }
+  // Tasks without a provider assignment keep the stored Codex model snapshot.
+  private async chooseModel(
+    task: Task,
+    stage: AiStage,
+    runtimeStage: Stage,
+    plan: Plan | null,
+  ) {
+    if (!task.providers) {
+      const models = applyEffortPolicy(task.models);
+
+      return {
+        provider: Provider.CODEX,
+        model: await this.models.resolveAttempt(stage, models, parentModel),
+        routeReason: undefined,
+      };
+    }
+
+    const provider = providerForStage(runtimeStage, task.providers);
+    const { reason, ...model } = await this.models.route(
+      task,
+      stage,
+      runtimeStage,
+      provider,
+      plan,
+    );
+
+    return { provider, model, routeReason: reason };
   }
   // Mirrors agent events into approvals, runtime state, parent record and task events.
   private projectAgentEvent(event: AgentEvent, scope: AgentEventScope) {
@@ -223,13 +294,26 @@ export class StageAgentExecutor {
       recordRuntime({
         threadId: event.data.threadId,
         turnId: event.data.turnId,
-        parentModel,
+        ...(scope.provider === Provider.CODEX ? { parentModel } : {}),
         state: "running",
       });
       store.events.add(taskId, EventType.AGENT_STARTED, {
         stage: runtimeStage,
         model,
+        provider: scope.provider,
+        routeReason: scope.routeReason,
         ...event.data,
+      });
+    } else if (event.type === "denied") {
+      const input = JSON.stringify(event.data.input) ?? "";
+      const truncated = input.length > DeniedInputLimit.MAX_CHARACTERS;
+
+      store.events.add(taskId, EventType.APPROVAL_AUTO_DECLINED, {
+        tool: event.data.tool,
+        input: truncated
+          ? input.slice(0, DeniedInputLimit.MAX_CHARACTERS)
+          : input,
+        ...(truncated ? { truncated } : {}),
       });
     }
   }

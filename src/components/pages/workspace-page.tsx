@@ -1,6 +1,5 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Repository, TaskWithProgress } from "@/presentation/dto";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
@@ -24,7 +23,6 @@ export function WorkspacePage() {
   // One error for the page and both dialogs: it shows in whichever is open.
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [configured, setConfigured] = useState(false);
   const [repositoryId, setRepositoryId] = useState("");
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [repositoryDialogOpen, setRepositoryDialogOpen] = useState(false);
@@ -39,13 +37,11 @@ export function WorkspacePage() {
       api<Repository[]>("repositories"),
       api<TaskWithProgress[]>("tasks"),
       api<{ worker: string }>("health"),
-      api<{ models?: unknown }>("settings"),
     ])
-      .then(([nextRepositories, nextTasks, nextHealth, settings]) => {
+      .then(([nextRepositories, nextTasks, nextHealth]) => {
         setRepositories(nextRepositories);
         setTasks(nextTasks);
         setHealth(nextHealth.worker);
-        setConfigured(!!settings.models);
         setRepositoryId((previous) =>
           nextRepositories.some((repository) => repository.id === previous)
             ? previous
@@ -71,6 +67,7 @@ export function WorkspacePage() {
         title: form.get("title"),
         requirement: form.get("requirement"),
         deliveryMode: form.get("deliveryMode"),
+        executionMode: form.get("executionMode"),
         splitIntoStories: form.get("splitIntoStories") === "on",
       });
       router.push(`/tasks/${task.id}`);
@@ -109,12 +106,6 @@ export function WorkspacePage() {
       {error && !taskDialogOpen && !repositoryDialogOpen && (
         <FeedbackMessage tone="error">{error}</FeedbackMessage>
       )}
-      {!configured && (
-        <FeedbackMessage tone="info">
-          Kiểm tra Model & skills trước khi bắt đầu.{" "}
-          <Link href="/settings">Mở Model & skills →</Link>
-        </FeedbackMessage>
-      )}
       <div className="flex flex-wrap gap-3">
         <WorkspaceDialog
           open={taskDialogOpen}
@@ -130,7 +121,6 @@ export function WorkspacePage() {
             onRepoChange={setRepositoryId}
             onSubmit={submitTask}
             busy={busy}
-            configured={configured}
           />
         </WorkspaceDialog>
         <WorkspaceDialog

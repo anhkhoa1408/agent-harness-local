@@ -7,7 +7,12 @@ import type { Task, ControlCommand } from "../../domain/contracts";
 import type { ApplicationStore } from "../ports";
 import type { RuntimePort } from "../runtime";
 import type { ValidationPort } from "../validation";
+import type { ProviderResolutionResult } from "../providers";
 import { workerEvent as event } from "./events";
+import {
+  blockWithoutProvider,
+  providerResolvedEvent,
+} from "./provider-assignment";
 import { TaskReason } from "../../domain/constants/task-reason";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { storyKey } from "../stories";
@@ -22,6 +27,7 @@ export function processTaskControl(
   controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
+  providerResolution?: ProviderResolutionResult,
 ) {
   if (controlCommand.kind === "pause" || controlCommand.kind === "cancel") {
     for (const run of storyService
@@ -160,7 +166,9 @@ export function processTaskControl(
         { status: TaskStatus.BLOCKED, reason: TaskReason.STORY_RUNNING },
         event(EventType.TASK_RESUMED),
       );
-    } else
+    } else if (providerResolution)
+      applyProviderResolution(store, task, providerResolution);
+    else
       store.tasks.update(
         task.id,
         task.revision,
@@ -168,4 +176,31 @@ export function processTaskControl(
         event(EventType.TASK_RESUMED),
       );
   }
+}
+
+function applyProviderResolution(
+  store: ApplicationStore,
+  task: Task,
+  resolution: ProviderResolutionResult,
+) {
+  store.atomic(() => {
+    if (!resolution.assignment) {
+      blockWithoutProvider(store, task, resolution);
+
+      return;
+    }
+
+    store.tasks.update(
+      task.id,
+      task.revision,
+      {
+        status: TaskStatus.QUEUED,
+        reason: null,
+        providers: resolution.assignment,
+      },
+      event(EventType.TASK_RESUMED),
+    );
+    const resolved = providerResolvedEvent(resolution);
+    store.events.add(task.id, resolved.type, resolved.data);
+  });
 }

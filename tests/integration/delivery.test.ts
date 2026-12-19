@@ -4,9 +4,10 @@ type FixtureContext<T extends boolean> = {
   task: ReturnType<typeof taskFixture>;
   path: string;
   remote: string;
+  store: ReturnType<typeof openStore>;
 };
 import { test, expect } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createTempRepo } from "../support/temp-repo";
@@ -16,6 +17,7 @@ import { gitText } from "../../src/infrastructure/repositories/git";
 import { prepareWorktree } from "../../src/infrastructure/repositories/worktree";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { openStore } from "../../src/infrastructure/persistence/store";
+import { EventType } from "../../src/application/constants/event-type";
 import { createDelivery, type GitHubPort } from "../../src/bootstrap/delivery";
 test("local delivery commits only owned feature and retry does not duplicate commit", async () => {
   await fixture(false, async ({ deliver, task, path }) => {
@@ -69,6 +71,54 @@ test("lost PR response reconciles existing PR; external remote changes block", a
     );
   });
 });
+
+const selfReviewWarning = "Review do cùng provider với người viết code";
+
+test.each([
+  {
+    name: "a review.self_review event",
+    providers: undefined,
+    event: true,
+    warned: true,
+  },
+  {
+    name: "providers.selfReview true without an event",
+    providers: { mode: "claude_only" as const, selfReview: true },
+    event: false,
+    warned: true,
+  },
+  {
+    name: "split providers with selfReview false",
+    providers: { mode: "split" as const, selfReview: false },
+    event: false,
+    warned: false,
+  },
+  {
+    name: "a legacy task without providers",
+    providers: undefined,
+    event: false,
+    warned: false,
+  },
+])(
+  "delivery report self-review warning for $name: $warned",
+  async ({ providers, event, warned }) => {
+    await fixture(false, async ({ deliver, task, store }) => {
+      task.providers = providers;
+
+      if (event) {
+        store.db
+          .prepare("INSERT INTO tasks VALUES(?,?,?)")
+          .run(task.id, 0, JSON.stringify(task));
+        store.addEvent(task.id, EventType.SELF_REVIEW, {});
+      }
+
+      const delivery = await deliver(task, new AbortController().signal);
+      const report = await readFile(delivery.reportPath, "utf8");
+
+      expect(report.includes(selfReviewWarning)).toBe(warned);
+    });
+  },
+);
 
 async function fixture<T extends boolean>(
   remoteMode: T,
@@ -144,7 +194,7 @@ async function fixture<T extends boolean>(
             repositoryName: () => "test/repo",
           })
       : createDelivery(store, dir);
-    await work({ deliver, task, path, remote } as FixtureContext<T>);
+    await work({ deliver, task, path, remote, store } as FixtureContext<T>);
   } finally {
     store.close();
     await repository.dispose();

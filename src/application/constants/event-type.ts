@@ -15,8 +15,10 @@ export class EventType {
   static readonly PLAN_CREATED = "plan.created" as const;
   static readonly PLAN_INVALIDATED = "plan.invalidated" as const;
   static readonly PLAN_REVISION_REQUESTED = "plan.revision_requested" as const;
+  static readonly PROVIDER_RESOLVED = "provider.resolved" as const;
   static readonly RECOVERY_REQUIRED = "recovery.required" as const;
   static readonly RECOVERY_STOPPED = "recovery.stopped" as const;
+  static readonly SELF_REVIEW = "review.self_review" as const;
   static readonly STAGE_COMPLETED = "stage.completed" as const;
   static readonly STAGE_STARTED = "stage.started" as const;
   static readonly STAGE_STOPPED = "stage.stopped" as const;
@@ -26,6 +28,8 @@ export class EventType {
   static readonly STORY_CHILD_CREATED = "story.child_created" as const;
   static readonly STORY_COMPLETED = "story.completed" as const;
   static readonly STORY_PLAN_INHERITED = "story.plan_inherited" as const;
+  static readonly STORY_PROVIDERS_INHERITED =
+    "story.providers_inherited" as const;
   static readonly SUBAGENT_STARTED = "subagent.started" as const;
   static readonly TASK_CONFIGURED = "task.configured" as const;
   static readonly TASK_CREATED = "task.created" as const;

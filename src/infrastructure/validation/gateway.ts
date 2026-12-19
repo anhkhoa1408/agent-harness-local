@@ -1,6 +1,5 @@
 import { z } from "zod";
 import * as schemas from "./contracts";
-import { SettingsSchema } from "./settings";
 import { PlanOutputSchema, parsePlanOutput } from "../context/plan-output";
 import { mutationSchema } from "./mutation";
 import type { ValidationPort } from "../../application/validation";
@@ -13,7 +12,6 @@ export const validation: ValidationPort = {
   command: (value) => schemas.ControlCommandSchema.parse(value),
   plan: (value) => schemas.PlanSchema.parse(value),
   repository: (value) => schemas.RepositorySchema.parse(value),
-  settings: (value) => SettingsSchema.parse(value),
   newTask: (value) => schemas.NewTaskSchema.parse(value),
   models: (value) => schemas.ModelMapSchema.parse(value),
   comment: (value) => schemas.PlanCommentInputSchema.parse(value),

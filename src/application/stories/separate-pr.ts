@@ -146,7 +146,7 @@ function createStoryChildTask(
   story: Story,
   source: string,
 ) {
-  const child = store.tasks.create({
+  let child = store.tasks.create({
     repositoryId: task.repositoryId,
     title: `${task.title}: ${story.title}`.slice(
       0,
@@ -166,6 +166,18 @@ function createStoryChildTask(
     featureId: task.id,
     storyId: story.id,
   });
+
+  // Children run on the feature's assignment instead of resolving their own.
+  if (task.providers)
+    child = store.tasks.update(
+      child.id,
+      child.revision,
+      { providers: task.providers },
+      {
+        type: EventType.STORY_PROVIDERS_INHERITED,
+        data: { featureId: task.id, providers: task.providers },
+      },
+    );
 
   if (source === plan.sourceCommit) {
     const projected = {

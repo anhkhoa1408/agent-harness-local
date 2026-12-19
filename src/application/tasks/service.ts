@@ -1,9 +1,9 @@
+import { ExecutionMode } from "../../domain/constants/execution-mode";
 import { ApplicationErrorCode } from "../constants/index";
 import type { ApplicationStore } from "../ports";
 import type { ValidationPort } from "../validation";
-import type { ModelService } from "../models";
 import {} from "../../domain/contracts";
-import { applyEffortPolicy } from "../../domain/model-policy";
+import { defaultModels } from "../../domain/model-policy";
 import type { StoryRepositoryPort } from "../ports";
 export class TaskService {
   constructor(
@@ -15,11 +15,9 @@ export class TaskService {
       StoryRepositoryPort,
       "resolveCommit" | "validateBranch"
     >,
-    private readonly models: ModelService,
     private readonly validation: ValidationPort,
   ) {}
   async createTask(raw: Record<string, unknown>) {
-    const settings = this.models.getSettings();
     const repo = this.validation.repository(
       this.store.repositories.get(raw.repositoryId as string),
     );
@@ -32,14 +30,11 @@ export class TaskService {
       featureId: undefined,
       storyId: undefined,
       sourceCommit,
-      executionMode: raw.executionMode ?? settings.executionMode,
+      executionMode: raw.executionMode ?? ExecutionMode.MANUAL,
       targetBranch: raw.targetBranch ?? repo.baseBranch,
-      models: applyEffortPolicy(
-        this.validation.models(raw.models ?? settings.models),
-      ),
+      models: defaultModels(),
     });
     await this.repository.validateBranch(repo.root, task.targetBranch);
-    await this.models.validateModels(task.models);
 
     return this.store.atomic(() => {
       if (!this.store.repositories.get(task.repositoryId))

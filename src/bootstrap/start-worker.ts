@@ -4,6 +4,13 @@ import { runWorker } from "./worker";
 import { createHandlers } from "./stages";
 import { connectCodex } from "../infrastructure/codex/client";
 import type { AgentClient } from "../infrastructure/codex/types";
+import { CodexLogin } from "../infrastructure/codex/login";
+import { ClaudeCliClient } from "../infrastructure/claude/client";
+import { CliProviderAvailability } from "../infrastructure/providers/availability";
+import { FixedProviderAvailability } from "../infrastructure/providers/fixed-availability";
+import { Provider } from "../domain/constants/provider";
+import type { AgentExecutionPort } from "../application/execution-contracts";
+import { ProviderResolution } from "../application/providers";
 
 export async function startWorker() {
   const data = resolve(process.env.HARNESS_DATA_DIR ?? ".harness");
@@ -38,11 +45,34 @@ export async function startWorker() {
     },
   };
 
+  const testMode = process.env.HARNESS_TEST_MODE === "1";
+  const claudeClient = testMode
+    ? null
+    : new ClaudeCliClient(process.env.CLAUDE_BIN ?? "claude");
+  // Test mode resolves to codex_only, so a Claude turn must never be requested.
+  const claude: Pick<AgentExecutionPort, "runDirectTurn"> = {
+    runDirectTurn: async (...args) => {
+      if (!claudeClient) throw new Error("Claude is unavailable in test mode");
+
+      return claudeClient.runDirectTurn(...args);
+    },
+  };
+
+  const providerResolution = new ProviderResolution(
+    claudeClient
+      ? new CliProviderAvailability(claudeClient, new CodexLogin())
+      : new FixedProviderAvailability({
+          [Provider.CLAUDE]: "not_installed",
+          [Provider.CODEX]: "ready",
+        }),
+  );
+
   try {
     await runWorker(
       store,
-      (currentStore) => createHandlers(currentStore, client, data),
+      (currentStore) => createHandlers(currentStore, client, data, claude),
       abort.signal,
+      providerResolution,
     );
   } finally {
     await client.close();

@@ -210,6 +210,41 @@ test("separate child idempotency, boundary pause and dependency integration by a
     await repository.dispose();
   }
 });
+test.each([{ mode: "claude_only", selfReview: true } as const, undefined])(
+  "separate story child copies the feature providers %j",
+  async (providers) => {
+    const repository = await createTempRepo({ "app.js": "original" });
+    const head = await gitText(repository.root, ["rev-parse", "HEAD"]);
+    const { store, task } = fixture(head);
+
+    try {
+      const repo = await inspectRepository(repository.root, "main", null);
+      store.putRecord("repository", task.repositoryId, repo);
+      const feature = store.updateTask(
+        task.id,
+        task.revision,
+        { providers },
+        { type: "fixture", data: {} },
+      );
+      const stories = new StoryService(store, {
+        readGit: readStoryGit,
+        fingerprintWorktree: fingerprintStoryWorktree,
+      });
+      stories.approveStorySelection(feature, selection("separate_pr"));
+      const run = await stories.prepareSeparateStory(
+        feature,
+        new AbortController().signal,
+      );
+      const child = store.getTask(run.childTaskId!);
+
+      expect(child.providers).toEqual(providers);
+      expect(child.approvedPlanVersion).toBe(1);
+    } finally {
+      store.close();
+      await repository.dispose();
+    }
+  },
+);
 test("auto-next queues coordinator, last delivery completes feature", async () => {
   const { store, task } = fixture();
 
