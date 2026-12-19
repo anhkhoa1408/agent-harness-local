@@ -87,3 +87,17 @@ Pipeline giữ `processControlCommand()` làm entrypoint: load task, kiểm tra 
 Việc tách module giữ nguyên vị trí transaction/nested savepoint, thứ tự record/event writes, child command IDs, abort timing và error serialization. Git I/O vẫn ở ngoài transaction. Worker loop, lease fencing, recovery và Codex lifecycle không đổi. Không migration hoặc thay đổi HTTP API/artifact format.
 
 `tests/integration/control-commands.test.ts` bổ sung characterization tests cho command outcomes, revisions/events, enqueue trước abort và nested approval rollback trên SQLite thật. Các test này chạy pass trên implementation cũ trước khi tách. Kết quả trước/sau và giới hạn kiểm chứng tại [verification stories/pipeline](verification/2026-10-17-stories-pipeline-refactor.md).
+
+## Refactor toàn codebase (2026-12-19)
+
+Đợt này giữ nguyên HTTP API, SQLite schema, record keys, serialized strings, artifact/packet format, thứ tự ghi trong transaction, lease fencing và vòng đời Codex. Không có migration. Codex adapter (`src/infrastructure/codex/`), trang Settings và màn đăng nhập Codex chỉ đổi constants; phần tách lớn để lại cho [provider router](superpowers/specs/2026-12-12-provider-router-design.md).
+
+- Constants và keys: `StoryMode`, `EffectState`, `TaskReason.STORY_CHECKPOINT`, `EventType.CONTEXT_MODE_UNAVAILABLE`. `record-key.ts` có thêm `bundleKey`, `profileKey`, `commitEffectKey`, `pushEffectKey`, `pullRequestEffectKey`; giá trị giống hệt chuỗi tự ghép trước đây.
+- Ports: `RecordSlice<Value>` là type alias cho slice `get/put/list/delete`, không phải base repository. Zod schemas chính kết thúc bằng `satisfies z.ZodType<DomainType>` nên lệch với domain type sẽ lỗi khi compile. `validation/contracts.ts` không còn re-export domain.
+- Lease fencing: `fencedStoreMethods` có kiểu theo `Store`. `tests/unit/lease-fencing.test.ts` bắt mọi method mới của `Store` phải được fence hoặc khai báo là chỉ đọc.
+- Application: `WorkerRuntime.run()`, prepare handler, `StageAgentExecutor`, `createDelivery()` và stories separate-PR được tách thành hàm theo bước. `executeStageAttempt()` nhận `StageAttemptContext`. Quy tắc thư mục artifact shared-PR và tóm tắt task gửi agent nằm ở `application/pipeline/stage-projection.ts`; bootstrap chỉ nối đường dẫn.
+- Infrastructure: `repositories/git.ts` sở hữu `gitText` và `splitNullSeparated`; `utils/missing-file.ts` có `isMissingFile`. `synchronizeBase`, `prepareWorktree` và `runProcess` được tách theo bước. `codex/permissions.ts` gom mapping execution mode sang approval/sandbox.
+- Frontend: `usePolling`, `useTaskDetail`, `taskReasonHelp`, `WorkspaceDialog`; nhãn hiển thị ở `lib/labels.ts`. `TaskDetail` và `PendingApproval` trong `presentation/dto.ts` suy ra từ `DashboardService`, không viết tay.
+- Style: ESLint xóa import không dùng (`eslint-plugin-unused-imports`) và yêu cầu dòng trống quanh khối lệnh và trước `return` (`@stylistic/padding-line-between-statements`). `.claude/settings.json` chạy `eslint --fix` và Prettier sau mỗi lần Claude sửa file. Tên biến/tham số viết tắt được đổi thành tên đầy đủ.
+
+Kết quả kiểm chứng tại [verification refactor toàn codebase](verification/2026-12-19-codebase-refactor.md).
