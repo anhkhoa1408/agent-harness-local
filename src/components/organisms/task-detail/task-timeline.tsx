@@ -1,8 +1,42 @@
-import type { Event } from "@/presentation/dto";
+import type { Event, Task } from "@/presentation/dto";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
+import {
+  agentStartedRoute,
+  claudeManualNote,
+  selfReviewLabel,
+} from "./route-label";
 
-export function TaskTimeline({ events }: { events: Event[] }) {
+// Provider, model, effort and the routing reason of one agent run.
+function AgentRoute({
+  data,
+  executionMode,
+}: {
+  data: unknown;
+  executionMode: Task["executionMode"];
+}) {
+  const route = agentStartedRoute(data);
+
+  if (!route) return null;
+  const note = claudeManualNote(route.provider, executionMode);
+
+  return (
+    <div className="space-y-1 text-xs">
+      <p className="font-medium text-primary">{route.label}</p>
+      {route.reason && <p className="text-muted-foreground">{route.reason}</p>}
+      {note && <p className="text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+export function TaskTimeline({
+  events,
+  executionMode,
+}: {
+  events: Event[];
+  executionMode: Task["executionMode"];
+}) {
   return (
     <Card className="min-w-0">
       <CardHeader>
@@ -39,6 +73,17 @@ export function TaskTimeline({ events }: { events: Event[] }) {
                 >
                   {new Date(event.at).toLocaleTimeString("vi-VN")}
                 </time>
+                {event.type === "agent.started" && (
+                  <AgentRoute data={event.data} executionMode={executionMode} />
+                )}
+                {event.type === "review.self_review" && (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-400/30 text-amber-200"
+                  >
+                    {selfReviewLabel()}
+                  </Badge>
+                )}
                 {event.type === "command.rejected" && (
                   <FeedbackMessage tone="error">
                     {JSON.stringify(event.data)}

@@ -57,3 +57,57 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Hủy task" }).click();
   });
 }
+
+test("Timeline shows routed provider, model, effort, reason and self-review", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tạo task mới", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tạo task" })).toBeEnabled();
+  await page.getByLabel("Tên task").fill("Timeline routing");
+  await page
+    .getByLabel("Yêu cầu", { exact: true })
+    .fill("routing display verification");
+  await page.getByRole("button", { name: "Tạo task" }).click();
+  await expect(page.getByRole("button", { name: "Duyệt plan" })).toBeVisible();
+  const taskId = page.url().split("/").at(-1)!;
+  await page.route(`**/api/tasks/${taskId}/events?*`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          seq: 1,
+          taskId,
+          type: "agent.started",
+          data: {
+            stage: "plan",
+            provider: "claude",
+            model: { model: "opus", effort: "high" },
+            routeReason: "plan on strongest model",
+          },
+          at: 1791170000000,
+        },
+        {
+          seq: 2,
+          taskId,
+          type: "review.self_review",
+          data: { stage: "review", provider: "claude" },
+          at: 1791170001000,
+        },
+      ],
+    }),
+  );
+  await page.reload();
+  const list = page.getByRole("region", { name: "Sự kiện Timeline" });
+  await expect(list.getByText("Claude · opus · high")).toBeVisible();
+  await expect(list.getByText("plan on strongest model")).toBeVisible();
+  await expect(
+    list.getByText(
+      "Claude chạy với quyền cố định; yêu cầu quyền khác bị từ chối",
+    ),
+  ).toBeVisible();
+  await expect(
+    list.getByText("Review cùng provider với người viết code"),
+  ).toBeVisible();
+  await page.unroute(`**/api/tasks/${taskId}/events?*`);
+  await page.getByRole("button", { name: "Hủy task" }).click();
+});

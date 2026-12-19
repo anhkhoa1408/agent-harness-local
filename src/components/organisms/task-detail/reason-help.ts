@@ -25,6 +25,14 @@ const reasonHelp: { matches: (reason: string) => boolean; text: string }[] = [
     text: "Bộ skill đi kèm ứng dụng đang thiếu. Khôi phục thư mục skills từ repository rồi tiếp tục.",
   },
   {
+    matches: (reason) => reason === "provider_unavailable",
+    text: "Provider chưa đăng nhập hoặc không khả dụng. Chạy `claude` hoặc `codex login` trong terminal rồi bấm Tiếp tục.",
+  },
+  {
+    matches: (reason) => reason === "model_unavailable",
+    text: "Model được chọn cho stage này không khả dụng trên tài khoản hiện tại. Đổi tài khoản hoặc cấu hình model rồi bấm Tiếp tục.",
+  },
+  {
     matches: (reason) => reason.includes("model_"),
     text: "Kiểm tra cấu hình model và evidence trước khi tiếp tục.",
   },
