@@ -16,7 +16,13 @@ import { fingerprintWorktree } from "../../src/infrastructure/repositories/finge
 import type { LoginState } from "../../src/application/system";
 import type { Availability } from "../../src/domain/provider-policy";
 import { Provider, type ProviderId } from "../../src/domain/constants/provider";
-import type { ControlCommand, Task } from "../../src/domain/contracts";
+import {
+  stages,
+  type ControlCommand,
+  type Task,
+} from "../../src/domain/contracts";
+import type { Attempt } from "../../src/application/pipeline-contracts";
+import type { Store } from "../../src/infrastructure/persistence/store";
 import { PlanService, StoryService } from "../support/services";
 import { planFixture, taskFixture } from "../support/task-fixture";
 
@@ -349,4 +355,286 @@ test("availability checks run outside the SQLite transaction", async () => {
     await running;
     store.close();
   }
+});
+
+const loginHints = { claude: "claude", codex: "codex login" };
+
+function workerHarness() {
+  const store = openStore(":memory:");
+  const handledProviders: Task["providers"][] = [];
+  const handlers = Object.fromEntries(
+    stages.map((stage) => [
+      stage,
+      async (task: Task) => {
+        handledProviders.push(task.providers);
+
+        return {
+          stage: "analyze",
+          status: "waiting_input",
+          reason: null,
+          output: {},
+        };
+      },
+    ]),
+  ) as unknown as Parameters<typeof runWorker>[1];
+
+  onTestFinished(() => store.close());
+
+  async function run(
+    port: ProviderAvailabilityPort,
+    work: () => Promise<void>,
+  ) {
+    const stop = new AbortController();
+    const running = runWorker(
+      store,
+      handlers,
+      stop.signal,
+      new ProviderResolution(port),
+    );
+
+    try {
+      await work();
+    } finally {
+      stop.abort();
+      await running;
+    }
+  }
+
+  return { store, handledProviders, run };
+}
+
+async function waitFor(condition: () => boolean) {
+  for (let index = 0; index < 200 && !condition(); index++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+function eventsOf(store: Store, taskId: string) {
+  return store
+    .events(taskId, 0)
+    .map(({ type, data: eventData }) => ({ type, data: eventData }));
+}
+
+function legacyAttempt(taskId: string): Attempt {
+  return {
+    id: `legacy-${taskId}`,
+    taskId,
+    stage: "discover",
+    leaseEpoch: 1,
+    status: "completed",
+    output: null,
+    model: null,
+    bundleHash: null,
+    threadId: null,
+    turnId: null,
+    fingerprint: null,
+  };
+}
+
+function pausedWithAttempt(store: Store, patch: Partial<Task> = {}) {
+  const created = store.createTask(taskFixture());
+  store.putRecord("attempt", `legacy-${created.id}`, legacyAttempt(created.id));
+
+  return store.updateTask(
+    created.id,
+    created.revision,
+    { stage: "implement", status: "paused", ...patch },
+    { type: "fixture", data: {} },
+  );
+}
+
+test.each([
+  [bothReady, { mode: "split", selfReview: false }],
+  [
+    { claude: "ready", codex: "not_installed" },
+    { mode: "claude_only", selfReview: true },
+  ],
+  [
+    { claude: "unauthenticated", codex: "ready" },
+    { mode: "codex_only", selfReview: true },
+  ],
+] as const)(
+  "worker resolves providers when it first claims a new task (%j)",
+  async (availability, assignment) => {
+    const { store, handledProviders, run } = workerHarness();
+    const task = store.createTask(taskFixture());
+    const port = fakePort(availability);
+
+    await run(port, () =>
+      waitFor(() => store.getTask(task.id).status === "waiting_input"),
+    );
+
+    expect(store.getTask(task.id)).toMatchObject({
+      status: "waiting_input",
+      providers: assignment,
+    });
+    expect(handledProviders).toEqual([assignment]);
+    expect([...port.calls].sort()).toEqual(["claude", "codex"]);
+    expect(store.listRecords("attempt")).toHaveLength(1);
+
+    const events = eventsOf(store, task.id);
+    const types = events.map(({ type }) => type);
+
+    expect(types.filter((type) => type === "provider.resolved")).toHaveLength(
+      1,
+    );
+    expect(types.indexOf("provider.resolved")).toBeLessThan(
+      types.indexOf("stage.started"),
+    );
+    expect(
+      events.find(({ type }) => type === "provider.resolved")!.data,
+    ).toEqual({ assignment, availability, loginHints });
+  },
+);
+
+test("worker blocks a new task when no provider is ready and claims it after resume", async () => {
+  const { store, run } = workerHarness();
+  const task = store.createTask(taskFixture());
+  const availability: Record<ProviderId, Availability> = { ...noneReady };
+  const port = fakePort(availability);
+
+  await run(port, async () => {
+    await waitFor(() => store.getTask(task.id).status === "blocked");
+    const blocked = store.getTask(task.id);
+
+    expect(blocked).toMatchObject({
+      status: "blocked",
+      reason: "provider_unavailable",
+      stage: "discover",
+    });
+    expect(blocked.providers).toBeUndefined();
+    expect(store.listRecords("attempt")).toEqual([]);
+    expect(
+      eventsOf(store, task.id).filter(
+        ({ type }) => type === "provider.resolved",
+      ),
+    ).toEqual([
+      {
+        type: "provider.resolved",
+        data: { assignment: null, availability: noneReady, loginHints },
+      },
+    ]);
+
+    // A blocked task is not picked again while it waits for the user.
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(store.getTask(task.id).status).toBe("blocked");
+    expect(port.calls).toHaveLength(2);
+
+    Object.assign(availability, bothReady);
+    store.enqueue({
+      id: "resume-blocked",
+      taskId: task.id,
+      kind: "resume",
+      expectedRevision: blocked.revision,
+      payload: {},
+    });
+    await waitFor(() => store.getTask(task.id).status === "waiting_input");
+  });
+
+  expect(store.getTask(task.id)).toMatchObject({
+    status: "waiting_input",
+    providers: { mode: "split", selfReview: false },
+  });
+  expect(port.calls).toHaveLength(4);
+  expect(store.listRecords("attempt")).toHaveLength(1);
+});
+
+test("worker claims a legacy queued task with attempts without resolving providers", async () => {
+  const { store, handledProviders, run } = workerHarness();
+  const task = store.createTask(taskFixture());
+  store.putRecord("attempt", `legacy-${task.id}`, legacyAttempt(task.id));
+  const port = fakePort(bothReady);
+
+  await run(port, () =>
+    waitFor(() => store.getTask(task.id).status === "waiting_input"),
+  );
+
+  expect(store.getTask(task.id).status).toBe("waiting_input");
+  expect(store.getTask(task.id).providers).toBeUndefined();
+  expect(handledProviders).toEqual([undefined]);
+  expect(port.calls).toEqual([]);
+  expect(
+    eventsOf(store, task.id).some(({ type }) => type === "provider.resolved"),
+  ).toBe(false);
+});
+
+test("resume of a legacy task keeps it on the legacy path", async () => {
+  const { store, handledProviders, run } = workerHarness();
+  const task = pausedWithAttempt(store);
+  const port = fakePort(bothReady);
+
+  store.enqueue({
+    id: "resume-legacy",
+    taskId: task.id,
+    kind: "resume",
+    expectedRevision: task.revision,
+    payload: {},
+  });
+  await run(port, () =>
+    waitFor(() => store.getTask(task.id).status === "waiting_input"),
+  );
+
+  expect(store.getTask(task.id).status).toBe("waiting_input");
+  expect(store.getTask(task.id).providers).toBeUndefined();
+  expect(handledProviders).toEqual([undefined]);
+  expect(port.calls).toEqual([]);
+});
+
+test("resume of a routed task re-resolves providers in the worker", async () => {
+  const { store, handledProviders, run } = workerHarness();
+  const task = pausedWithAttempt(store, {
+    providers: { mode: "claude_only", selfReview: true },
+  });
+  const port = fakePort(bothReady);
+
+  store.enqueue({
+    id: "resume-routed",
+    taskId: task.id,
+    kind: "resume",
+    expectedRevision: task.revision,
+    payload: {},
+  });
+  await run(port, () =>
+    waitFor(() => store.getTask(task.id).status === "waiting_input"),
+  );
+
+  expect(store.getTask(task.id).providers).toEqual({
+    mode: "split",
+    selfReview: false,
+  });
+  expect(handledProviders).toEqual([{ mode: "split", selfReview: false }]);
+  expect(port.calls).toHaveLength(2);
+});
+
+test("a task changed between the availability peek and the claim is resolved again on the next tick", async () => {
+  const { store, handledProviders, run } = workerHarness();
+  const task = store.createTask(taskFixture());
+  const calls: ProviderId[] = [];
+  const port: ProviderAvailabilityPort = {
+    async check(provider) {
+      calls.push(provider);
+
+      if (calls.length === 1) {
+        const current = store.getTask(task.id);
+        store.updateTask(
+          current.id,
+          current.revision,
+          { reason: null },
+          { type: "fixture", data: {} },
+        );
+      }
+
+      return "ready";
+    },
+  };
+
+  await run(port, () =>
+    waitFor(() => store.getTask(task.id).status === "waiting_input"),
+  );
+
+  expect(calls).toHaveLength(4);
+  expect(handledProviders).toEqual([{ mode: "split", selfReview: false }]);
+  expect(
+    eventsOf(store, task.id).filter(({ type }) => type === "provider.resolved"),
+  ).toHaveLength(1);
 });

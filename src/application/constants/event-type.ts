@@ -28,6 +28,8 @@ export class EventType {
   static readonly STORY_CHILD_CREATED = "story.child_created" as const;
   static readonly STORY_COMPLETED = "story.completed" as const;
   static readonly STORY_PLAN_INHERITED = "story.plan_inherited" as const;
+  static readonly STORY_PROVIDERS_INHERITED =
+    "story.providers_inherited" as const;
   static readonly SUBAGENT_STARTED = "subagent.started" as const;
   static readonly TASK_CONFIGURED = "task.configured" as const;
   static readonly TASK_CREATED = "task.created" as const;

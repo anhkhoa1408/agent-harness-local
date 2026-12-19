@@ -1,9 +1,5 @@
 import { StoryMode } from "../../domain/constants/story-mode";
-import {
-  ApplicationErrorCode,
-  EventType,
-  ProviderLoginHint,
-} from "../constants/index";
+import { ApplicationErrorCode, EventType } from "../constants/index";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
 import type { StoryService } from "../stories";
@@ -13,6 +9,10 @@ import type { RuntimePort } from "../runtime";
 import type { ValidationPort } from "../validation";
 import type { ProviderResolutionResult } from "../providers";
 import { workerEvent as event } from "./events";
+import {
+  blockWithoutProvider,
+  providerResolvedEvent,
+} from "./provider-assignment";
 import { TaskReason } from "../../domain/constants/task-reason";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { storyKey } from "../stories";
@@ -181,25 +181,11 @@ export function processTaskControl(
 function applyProviderResolution(
   store: ApplicationStore,
   task: Task,
-  { assignment, availability }: ProviderResolutionResult,
+  resolution: ProviderResolutionResult,
 ) {
-  const data = {
-    assignment,
-    availability,
-    loginHints: {
-      claude: ProviderLoginHint.CLAUDE,
-      codex: ProviderLoginHint.CODEX,
-    },
-  };
-
   store.atomic(() => {
-    if (!assignment) {
-      store.tasks.update(
-        task.id,
-        task.revision,
-        { status: TaskStatus.BLOCKED, reason: TaskReason.PROVIDER_UNAVAILABLE },
-        event(EventType.PROVIDER_RESOLVED, data),
-      );
+    if (!resolution.assignment) {
+      blockWithoutProvider(store, task, resolution);
 
       return;
     }
@@ -207,9 +193,14 @@ function applyProviderResolution(
     store.tasks.update(
       task.id,
       task.revision,
-      { status: TaskStatus.QUEUED, reason: null, providers: assignment },
+      {
+        status: TaskStatus.QUEUED,
+        reason: null,
+        providers: resolution.assignment,
+      },
       event(EventType.TASK_RESUMED),
     );
-    store.events.add(task.id, EventType.PROVIDER_RESOLVED, data);
+    const resolved = providerResolvedEvent(resolution);
+    store.events.add(task.id, resolved.type, resolved.data);
   });
 }

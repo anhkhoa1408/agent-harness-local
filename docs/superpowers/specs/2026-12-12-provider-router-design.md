@@ -77,6 +77,8 @@ Provider lỗi auth hoặc quota giữa run: task `blocked` như hiện tại, k
 
 Ghi chú triển khai (2026-12-19): mỗi lần Tiếp tục đều resolve lại, kể cả task bị tạm dừng giữa stage. Resume luôn mở attempt mới cho stage đang dở (attempt cũ đã dừng và được đối chiếu), nên provider chỉ đổi giữa hai attempt, không đổi trong một attempt. Resolve lại bắt buộc khi task `blocked` vì `provider_unavailable`, vì người dùng vừa đăng nhập lại. Lỗi khi kiểm tra một provider được tính là `unavailable` cho provider đó, không làm dừng worker.
 
+Ghi chú triển khai (2026-12-19, sửa sau review): task mới tạo ở trạng thái `queued` và không qua lệnh start, nên worker resolve provider khi claim task mới lần đầu (task chưa có `providers` và chưa có attempt nào). Việc kiểm tra availability chạy trước transaction claim; nếu không provider nào `ready` thì task `blocked` với reason `provider_unavailable` và không được claim. Start/Tiếp tục chỉ resolve lại task đã có `providers`. Task cũ đang chạy dở (đã có attempt, chưa có `providers`) giữ đường Codex, kể cả khi Tiếp tục. Task con của story (separate PR) chép `providers` của feature. `claude auth status` có timeout 10 giây; quá hạn thì Claude được tính là `unavailable`.
+
 ## 5. Quyết định đã chốt ngày 2026-12-12
 
 1. Không cho override provider theo stage. Phân vai do harness quyết định theo §1 và §4.
