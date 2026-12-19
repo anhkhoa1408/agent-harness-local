@@ -5,7 +5,8 @@ export class ClaudeCliFlag {
   static readonly VERBOSE = "--verbose" as const;
   static readonly MODEL = "--model" as const;
   static readonly EFFORT = "--effort" as const;
-  static readonly APPEND_SYSTEM_PROMPT = "--append-system-prompt" as const;
+  static readonly APPEND_SYSTEM_PROMPT_FILE =
+    "--append-system-prompt-file" as const;
   static readonly JSON_SCHEMA = "--json-schema" as const;
   static readonly PERMISSION_MODE = "--permission-mode" as const;
   static readonly SETTING_SOURCES = "--setting-sources" as const;

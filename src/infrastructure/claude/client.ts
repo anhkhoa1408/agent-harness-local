@@ -3,6 +3,9 @@ import {
   type ChildProcess,
   type SpawnOptions,
 } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type {
   AgentEvent,
@@ -85,14 +88,46 @@ export class ClaudeCliClient {
     onEvent: (event: AgentEvent) => void,
     signal: AbortSignal,
   ): Promise<AgentRun> {
-    const args = this.buildArguments(input);
+    // Prompt goes through stdin and instructions through a file, so large
+    // diffs cannot overflow argv (E2BIG) or show up in `ps`.
+    const directory = await mkdtemp(join(tmpdir(), "claude-turn-"));
+
+    try {
+      const instructionsPath = join(directory, "instructions.md");
+
+      await writeFile(instructionsPath, input.instructions, { mode: 0o600 });
+
+      return await this.spawnTurn(
+        input,
+        this.buildArguments(input, instructionsPath),
+        onEvent,
+        signal,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  private async spawnTurn(
+    input: DirectTurnInput,
+    args: string[],
+    onEvent: (event: AgentEvent) => void,
+    signal: AbortSignal,
+  ): Promise<AgentRun> {
     const child = this.spawnProcess(this.binary, args, {
       cwd: input.cwd,
       env: this.environment(),
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["pipe", "pipe", "ignore"],
       signal,
     });
-    if (!child.stdout) throw new Error(ClaudeErrorCode.OUTPUT_INVALID);
+
+    if (!child.stdout || !child.stdin) {
+      throw new Error(ClaudeErrorCode.OUTPUT_INVALID);
+    }
+
+    // The child may exit before reading stdin; its exit path reports the failure.
+    child.stdin.on("error", () => {});
+    child.stdin.end(input.prompt);
 
     const lines = createInterface({ input: child.stdout });
     let sessionId = "";
@@ -176,7 +211,10 @@ export class ClaudeCliClient {
     return run;
   }
 
-  private buildArguments(input: DirectTurnInput): string[] {
+  private buildArguments(
+    input: DirectTurnInput,
+    instructionsPath: string,
+  ): string[] {
     const tools = input.write
       ? ClaudeCliFlag.WRITE_TOOLS
       : ClaudeCliFlag.READ_TOOLS;
@@ -193,7 +231,6 @@ export class ClaudeCliClient {
 
     return [
       ClaudeCliFlag.PRINT,
-      input.prompt,
       ClaudeCliFlag.OUTPUT_FORMAT,
       "stream-json",
       ClaudeCliFlag.VERBOSE,
@@ -201,8 +238,8 @@ export class ClaudeCliClient {
       input.model.model,
       ClaudeCliFlag.EFFORT,
       input.model.effort,
-      ClaudeCliFlag.APPEND_SYSTEM_PROMPT,
-      input.instructions,
+      ClaudeCliFlag.APPEND_SYSTEM_PROMPT_FILE,
+      instructionsPath,
       ClaudeCliFlag.JSON_SCHEMA,
       JSON.stringify(input.outputSchema),
       ClaudeCliFlag.PERMISSION_MODE,

@@ -15,6 +15,8 @@ let directory = "";
 let argsPath = "";
 let environmentPath = "";
 let pidPath = "";
+let stdinPath = "";
+let instructionsPath = "";
 
 function clientFor(
   mode: string,
@@ -29,6 +31,8 @@ function clientFor(
         FAKE_CLAUDE_MODE: mode,
         FAKE_CLAUDE_ARGS_PATH: argsPath,
         FAKE_CLAUDE_PID_PATH: pidPath,
+        FAKE_CLAUDE_STDIN_PATH: stdinPath,
+        FAKE_CLAUDE_INSTRUCTIONS_PATH: instructionsPath,
       },
     })) as typeof spawn;
 
@@ -74,6 +78,8 @@ beforeEach(() => {
   argsPath = join(directory, "args.json");
   environmentPath = join(directory, "env.json");
   pidPath = join(directory, "pid.txt");
+  stdinPath = join(directory, "stdin.txt");
+  instructionsPath = join(directory, "instructions.json");
 });
 
 afterEach(() => {
@@ -127,6 +133,28 @@ describe("ClaudeCliClient", () => {
     expect(value("--tools")).toBe("Read,Glob,Grep");
     expect(args).not.toContain("--max-turns");
     expect(args).not.toContain("--allowedTools");
+  });
+
+  it("sends the prompt on stdin and instructions via a temporary file", async () => {
+    const prompt = `--- diff ---\n${"x".repeat(400_000)}`;
+
+    await clientFor("ok").runDirectTurn(
+      inputFor({ prompt, instructions: "be terse" }),
+      () => {},
+      new AbortController().signal,
+    );
+    const args = recordedArgs();
+    const recorded = JSON.parse(readFileSync(instructionsPath, "utf8")) as {
+      path: string;
+      text: string;
+    };
+
+    expect(readFileSync(stdinPath, "utf8")).toBe(prompt);
+    expect(args).not.toContain(prompt);
+    expect(args).not.toContain("be terse");
+    expect(args).not.toContain("--append-system-prompt");
+    expect(recorded.text).toBe("be terse");
+    expect(existsSync(recorded.path)).toBe(false);
   });
 
   it("omits allowedTools when no commands are given", async () => {

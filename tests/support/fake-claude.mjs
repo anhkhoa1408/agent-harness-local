@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const mode = process.env.FAKE_CLAUDE_MODE ?? "ok";
 const argv = process.argv.slice(2);
@@ -17,6 +17,22 @@ if (process.env.FAKE_CLAUDE_ENV_PATH) {
 
 if (process.env.FAKE_CLAUDE_PID_PATH) {
   writeFileSync(process.env.FAKE_CLAUDE_PID_PATH, String(process.pid));
+}
+
+if (process.env.FAKE_CLAUDE_STDIN_PATH && argv[0] !== "auth") {
+  writeFileSync(process.env.FAKE_CLAUDE_STDIN_PATH, readFileSync(0, "utf8"));
+}
+
+if (process.env.FAKE_CLAUDE_INSTRUCTIONS_PATH && argv[0] !== "auth") {
+  const flagIndex = argv.indexOf("--append-system-prompt-file");
+
+  writeFileSync(
+    process.env.FAKE_CLAUDE_INSTRUCTIONS_PATH,
+    JSON.stringify({
+      path: argv[flagIndex + 1],
+      text: readFileSync(argv[flagIndex + 1], "utf8"),
+    }),
+  );
 }
 
 const allowedToolsIndex = argv.indexOf("--allowedTools");
