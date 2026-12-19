@@ -43,9 +43,40 @@ export class AllowedCommandPolicy {
     "make",
     "dotnet",
   ];
+  // Launcher subcommands that run arbitrary code, checked with INTERPRETERS on the 2nd and 3rd tokens.
+  static readonly LAUNCHED_INTERPRETERS: readonly string[] = [
+    "tsx",
+    "ts-node",
+    "zx",
+    "exec",
+    "dlx",
+    "x",
+    "eval",
+    "bash",
+    "sh",
+  ];
+  // Plain executables that may be granted; any other plain tool (git, rm, curl, ...) gets no grant.
+  static readonly TEST_TOOLS: readonly string[] = [
+    "pytest",
+    "vitest",
+    "jest",
+    "mocha",
+    "ava",
+    "tsc",
+    "eslint",
+    "prettier",
+    "phpunit",
+    "rspec",
+    "rake",
+    "mypy",
+    "ruff",
+    "flake8",
+    "pylint",
+    "black",
+    "rubocop",
+  ];
   static readonly SCRIPT_RUNNERS: readonly string[] = ["run", "run-script"];
   static readonly MAX_PREFIX_TOKENS = 3;
-  static readonly PLAIN_TOOL_NAME = /^[A-Za-z0-9._-]+$/;
   static readonly INVALID_ENTRY = /[(),*\n\r]/;
   static readonly STOP_ARGUMENT = /^-|[/\\=\s]/;
 }

@@ -25,6 +25,7 @@ test.each([
   [["go", ["test", "./..."]], ["go test"]],
   [["make", ["test"]], ["make test"]],
   [["pytest", []], ["pytest"]],
+  [["pytest", ["-q"]], ["pytest"]],
   [["tsc", ["--noEmit"]], ["tsc"]],
   [["eslint", ["src"]], ["eslint"]],
 ])("check %j grants %j", ([executable, args], expected) => {
@@ -45,6 +46,17 @@ test.each([
   ["/usr/bin/x", []],
   ["bad,cmd", []],
   ["", []],
+  ["git", ["diff", "--check"]],
+  ["rm", ["-rf", "x"]],
+  ["curl", ["x"]],
+  ["gh", ["pr", "list"]],
+  ["docker", ["ps"]],
+  ["find", [".", "-exec", "rm", "{}", ";"]],
+  ["npx", ["tsx", "x.ts"]],
+  ["npx", ["vitest", "tsx"]],
+  ["pnpm", ["exec", "node", "x"]],
+  ["pnpm", ["dlx", "x"]],
+  ["yarn", ["node", "x.js"]],
 ])("check %s %j grants nothing", (executable, args) => {
   expect(commandsFor([executable, args])).toEqual([]);
 });

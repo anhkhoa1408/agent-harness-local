@@ -5,7 +5,20 @@ function basename(executable: string) {
   return executable.split(/[/\\]/).pop() ?? "";
 }
 
+function launchesInterpreter(args: string[]) {
+  return args
+    .slice(0, AllowedCommandPolicy.MAX_PREFIX_TOKENS - 1)
+    .map(basename)
+    .some(
+      (name) =>
+        AllowedCommandPolicy.INTERPRETERS.includes(name) ||
+        AllowedCommandPolicy.LAUNCHED_INTERPRETERS.includes(name),
+    );
+}
+
 function launcherPrefix(executable: string, args: string[]) {
+  if (launchesInterpreter(args)) return null;
+
   const tokens = [executable];
 
   for (const argument of args) {
@@ -41,7 +54,7 @@ export function allowedCommandPrefix(
 
   const prefix = AllowedCommandPolicy.LAUNCHERS.includes(name)
     ? launcherPrefix(executable, args)
-    : AllowedCommandPolicy.PLAIN_TOOL_NAME.test(executable)
+    : AllowedCommandPolicy.TEST_TOOLS.includes(executable)
       ? executable
       : null;
 
