@@ -75,6 +75,8 @@ Resolve khi bắt đầu run:
 
 Provider lỗi auth hoặc quota giữa run: task `blocked` như hiện tại, không đổi provider. Người dùng bấm Tiếp tục thì resolve lại từ bước 1, tại stage boundary.
 
+Ghi chú triển khai (2026-12-19): mỗi lần Tiếp tục đều resolve lại, kể cả task bị tạm dừng giữa stage. Resume luôn mở attempt mới cho stage đang dở (attempt cũ đã dừng và được đối chiếu), nên provider chỉ đổi giữa hai attempt, không đổi trong một attempt. Resolve lại bắt buộc khi task `blocked` vì `provider_unavailable`, vì người dùng vừa đăng nhập lại. Lỗi khi kiểm tra một provider được tính là `unavailable` cho provider đó, không làm dừng worker.
+
 ## 5. Quyết định đã chốt ngày 2026-12-12
 
 1. Không cho override provider theo stage. Phân vai do harness quyết định theo §1 và §4.
