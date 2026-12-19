@@ -161,3 +161,10 @@ Conclusions:
 - A scoped pattern such as `Bash(npm test:*)` plus a `--tools` list that contains `Bash` denies other non-read-only commands. The denial appears in `result.permission_denials[]` and as an `is_error` tool_result with text `This command requires approval`. Map each denial entry to one `approval.auto_declined` event.
 - Read-only shell commands (for example `uname`) are allowed without a matching pattern. This is a CLI default that the harness cannot turn off.
 - Not verified: behavior of Edit/Write outside the working directory under `acceptEdits`.
+
+## 8. Live smoke through the harness code (2026-12-19, claude 2.1.319, codex-cli 0.166.0)
+
+- Provider resolution with the real CLIs and real logins (`ProviderResolution` + `CliProviderAvailability` + `ClaudeCliClient` + `CodexLogin`): `{"assignment":{"mode":"split","selfReview":false},"availability":{"claude":"ready","codex":"ready"}}`.
+- Claude read-only turn through `ClaudeCliClient.runDirectTurn` (model `sonnet`, effort `low`, `write: false`, temp directory with one file, JSON schema `{ wordCount: number }`): events `started,tool,completed`, session id returned, `result.structured_output` = `{"wordCount":3}`. Cost about 0.03 USD.
+- Findings from earlier live checks that changed the code: `claude auth status` reports logged out unless `USER` is in the child environment; the CLI rejects `--allowedTools` without a value.
+- Not run live: a Codex review stage and a full pipeline run (requires the Codex app-server and a repository task). Those paths are covered by fake-binary and fake-agent tests only. Playwright e2e was not run because browsers are not installed.
