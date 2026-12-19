@@ -9,6 +9,7 @@ test("runner shares the configured browser cache without exposing unrelated envi
   const dir = await mkdtemp(join(tmpdir(), "browser-cache-"));
   vi.stubEnv("PLAYWRIGHT_BROWSERS_PATH", "/tmp/playwright");
   vi.stubEnv("HARNESS_TEST_SECRET", "must-not-leak");
+
   try {
     const result = await runProcess(
       {

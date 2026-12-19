@@ -8,4 +8,5 @@ export class TaskReason {
   static readonly SOURCE_CHANGED_DURING_TESTS =
     "source_changed_during_tests" as const;
   static readonly STORY_RUNNING = "story_running" as const;
+  static readonly STORY_CHECKPOINT = "story_checkpoint" as const;
 }

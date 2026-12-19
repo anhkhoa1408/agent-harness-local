@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Repository } from "@/presentation/dto";
-import type { TaskWithProgress } from "@/domain/pipeline-progress";
+import type { TaskWithProgress } from "@/presentation/dto";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,18 +24,21 @@ export function RepositoryManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   async function remove(repo: Repository) {
     setBusy(true);
     setError("");
+
     try {
       await onRemove(repo);
       setSelectedId(null);
-    } catch (e) {
-      setError(String(e));
+    } catch (currentError) {
+      setError(String(currentError));
     } finally {
       setBusy(false);
     }
   }
+
   return (
     <Dialog
       onOpenChange={() => {
@@ -68,6 +71,7 @@ export function RepositoryManager({
                   task.status === "running" ||
                   task.reason === "runtime_state_unknown",
               );
+
               return (
                 <li
                   key={repo.id}

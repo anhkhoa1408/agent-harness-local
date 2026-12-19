@@ -3,11 +3,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { transaction } from "./database";
 import type { Store } from "./store";
 export type Lease = { owner: string; epoch: number; expiresAt: number };
+
 function init(db: DatabaseSync) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS worker_lease(singleton INTEGER PRIMARY KEY CHECK(singleton=1),owner TEXT NOT NULL,epoch INTEGER NOT NULL,expires_at INTEGER NOT NULL)",
   );
 }
+
 export function claimLease(
   db: DatabaseSync,
   owner: string,
@@ -15,6 +17,7 @@ export function claimLease(
   ttlMs: number,
 ): Lease | null {
   init(db);
+
   return transaction(db, () => {
     const old = db
       .prepare(
@@ -33,9 +36,11 @@ export function claimLease(
       lease.epoch,
       lease.expiresAt,
     );
+
     return lease;
   });
 }
+
 export function renewLease(
   db: DatabaseSync,
   lease: Lease,
@@ -47,13 +52,17 @@ export function renewLease(
       "UPDATE worker_lease SET expires_at=? WHERE singleton=1 AND owner=? AND epoch=? AND expires_at>?",
     )
     .run(now + ttlMs, lease.owner, lease.epoch, now);
+
   if (result.changes === 1) {
     lease.expiresAt = now + ttlMs;
+
     return true;
   }
+
   return false;
 }
-export function assertLease(db: DatabaseSync, lease: Lease, now = Date.now()) {
+
+function assertLease(db: DatabaseSync, lease: Lease, now = Date.now()) {
   if (
     !db
       .prepare(
@@ -63,24 +72,31 @@ export function assertLease(db: DatabaseSync, lease: Lease, now = Date.now()) {
   )
     throw new Error(PersistenceErrorCode.LEASE_LOST);
 }
+
 export function releaseLease(db: DatabaseSync, lease: Lease) {
   db.prepare(
     "UPDATE worker_lease SET expires_at=0 WHERE singleton=1 AND owner=? AND epoch=?",
   ).run(lease.owner, lease.epoch);
 }
+
+// Store methods that write and must run under a valid lease. Typed against Store
+// so a renamed method fails to compile; a unit test classifies every method.
+export const fencedStoreMethods = [
+  "atomic",
+  "createTask",
+  "updateTask",
+  "addEvent",
+  "enqueue",
+  "nextCommand",
+  "finishCommand",
+  "putRecord",
+  "deleteRecord",
+  "removeRepository",
+] as const satisfies readonly (keyof Store)[];
+
 export function fencedStore(store: Store, lease: Lease, now = Date.now): Store {
-  const writes = new Set([
-    "atomic",
-    "createTask",
-    "updateTask",
-    "addEvent",
-    "enqueue",
-    "nextCommand",
-    "finishCommand",
-    "putRecord",
-    "deleteRecord",
-    "removeRepository",
-  ]);
+  const writes = new Set<string>(fencedStoreMethods);
+
   return new Proxy(store, {
     get(target, key) {
       const value = Reflect.get(target, key);
@@ -88,8 +104,10 @@ export function fencedStore(store: Store, lease: Lease, now = Date.now): Store {
         return (...args: unknown[]) =>
           transaction(store.db, () => {
             assertLease(store.db, lease, now());
+
             return value.apply(target, args);
           });
+
       return value;
     },
   });

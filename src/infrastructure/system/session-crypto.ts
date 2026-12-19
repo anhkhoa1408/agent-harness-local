@@ -5,5 +5,6 @@ import type { SessionCryptoPort } from "../../application/sessions";
 export const sessionCrypto: SessionCryptoPort = {
   token: () => randomBytes(SessionLimits.TOKEN_BYTES).toString("hex"),
   hash: contentHash,
-  equal: (a, b) => timingSafeEqual(Buffer.from(a), Buffer.from(b)),
+  equal: (left, right) =>
+    timingSafeEqual(Buffer.from(left), Buffer.from(right)),
 };

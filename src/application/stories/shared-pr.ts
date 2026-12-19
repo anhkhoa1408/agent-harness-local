@@ -1,10 +1,20 @@
+import { TaskReason } from "../../domain/constants/task-reason";
+import { StoryMode } from "../../domain/constants/story-mode";
 import { StoryRunState } from "../../domain/constants/story-run-state";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
-import { planKey, storyKey } from "../../domain/utils/record-key";
+import {
+  commitEffectKey,
+  planKey,
+  storyKey,
+} from "../../domain/utils/record-key";
 import { selectedStories } from "../../domain/stories";
 import { evidenceExclusions } from "../../domain/evidence";
-import { ApplicationErrorCode, EventType } from "../constants/index";
+import {
+  ApplicationErrorCode,
+  EffectState,
+  EventType,
+} from "../constants/index";
 import type { Task } from "../../domain/contracts";
 import type { ApplicationStore, StoryRepositoryPort } from "../ports";
 import type { ValidationPort } from "../validation";
@@ -16,10 +26,10 @@ export function assertEvidence(
   stories: StoryStatePort,
   task: Task,
 ) {
-  const e = stories.getExecution(task.id);
-  if (!e || e.selection.mode !== "shared_pr") return;
+  const execution = stories.getExecution(task.id);
+  if (!execution || execution.selection.mode !== StoryMode.SHARED_PR) return;
   const expected = {
-    storyId: e.aggregate ? null : e.activeStoryId,
+    storyId: execution.aggregate ? null : execution.activeStoryId,
     planVersion: task.planVersion,
     baselineCommit: task.sourceCommit,
   };
@@ -35,10 +45,10 @@ export function recordEvidence(
   stories: StoryStatePort,
   task: Task,
 ) {
-  const e = stories.getExecution(task.id);
-  if (e?.selection.mode === "shared_pr")
+  const execution = stories.getExecution(task.id);
+  if (execution?.selection.mode === StoryMode.SHARED_PR)
     store.storyEvidence.put(task.id, {
-      storyId: e.aggregate ? null : e.activeStoryId,
+      storyId: execution.aggregate ? null : execution.activeStoryId,
       planVersion: task.planVersion,
       baselineCommit: task.sourceCommit,
     });
@@ -56,10 +66,11 @@ export function completeSharedStory(
     checkpointArtifactId?: string;
   },
 ) {
-  const e = stories.getExecution(task.id)!;
+  const execution = stories.getExecution(task.id)!;
   const run = stories
     .listStoryRuns(task.id)
-    .find((r) => r.storyId === e.activeStoryId)!;
+    .find((storyRun) => storyRun.storyId === execution.activeStoryId)!;
+
   return store.atomic(() => {
     store.storyRuns.put(storyKey(run), {
       ...run,
@@ -70,16 +81,18 @@ export function completeSharedStory(
     const plan = validation.plan(
       store.plans.get(planKey(task.id, task.planVersion)),
     );
-    const next = selectedStories(plan, e.selection).find(
-      (s) =>
+    const next = selectedStories(plan, execution.selection).find(
+      (story) =>
         !stories
           .listStoryRuns(task.id)
           .some(
-            (r) => r.storyId === s.id && r.state === StoryRunState.COMPLETED,
+            (storyRun) =>
+              storyRun.storyId === story.id &&
+              storyRun.state === StoryRunState.COMPLETED,
           ),
     );
     store.storyExecutions.put(task.id, {
-      ...e,
+      ...execution,
       activeStoryId: next?.id ?? null,
       baselineCommit: checkpoint.commit,
       aggregate: !next,
@@ -94,10 +107,12 @@ export function completeSharedStory(
     });
     const result = {
       stage: next ? PipelineStage.PREPARE : PipelineStage.VERIFY,
-      status: e.selection.continueAutomatically
+      status: execution.selection.continueAutomatically
         ? TaskStatus.QUEUED
         : TaskStatus.PAUSED,
-      reason: e.selection.continueAutomatically ? null : "story_checkpoint",
+      reason: execution.selection.continueAutomatically
+        ? null
+        : TaskReason.STORY_CHECKPOINT,
       output: checkpoint,
     };
     const current = store.tasks.get(task.id);
@@ -115,6 +130,7 @@ export function completeSharedStory(
         data: { storyId: next?.id ?? null, aggregate: !next },
       },
     );
+
     return result;
   });
 }
@@ -126,31 +142,31 @@ export async function assertSharedHead(
   task: Task,
   delivery = false,
 ) {
-  const e = stories.getExecution(task.id);
-  if (e?.selection.mode !== "shared_pr" || !task.worktree) return;
+  const execution = stories.getExecution(task.id);
+  if (execution?.selection.mode !== StoryMode.SHARED_PR || !task.worktree)
+    return;
   const head = await repository.head(task.worktree);
-  if (head === e.baselineCommit) return;
-  if (delivery && e.aggregate) {
+  if (head === execution.baselineCommit) return;
+
+  if (delivery && execution.aggregate) {
     const plan = stories.getExecutionPlan(task);
     const fingerprint = await repository.fingerprintWorktree(
       task.worktree,
       evidenceExclusions(plan),
       task.sourceCommit,
     );
-    const effect = store.effects.get(`${task.id}:commit:${fingerprint}`) as {
-      state: string;
-      parent: string;
-      commit?: string;
-    } | null;
-    if (effect?.state === "confirmed" && effect.commit === head) return;
+    const effect = store.effects.get(commitEffectKey(task.id, fingerprint));
+    if (effect?.state === EffectState.CONFIRMED && effect.commit === head)
+      return;
     if (
-      effect?.state === "intent" &&
-      effect.parent === e.baselineCommit &&
+      effect?.state === EffectState.INTENT &&
+      effect.parent === execution.baselineCommit &&
       (await repository.headParent(task.worktree)) === effect.parent &&
       (await repository.headMessage(task.worktree)) ===
         `feat: ${task.title}\n\nHarness-Task: ${task.id}`
     )
       return;
   }
+
   throw new Error(ApplicationErrorCode.STORY_HEAD_CHANGED);
 }

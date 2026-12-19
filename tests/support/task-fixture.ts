@@ -1,4 +1,5 @@
 import { aiStages, type Task, type Plan } from "../../src/domain/contracts";
+
 export function taskFixture(patch: Partial<Task> = {}): Task {
   return {
     id: "task",
@@ -9,11 +10,11 @@ export function taskFixture(patch: Partial<Task> = {}): Task {
     targetBranch: "main",
     deliveryMode: "local",
     models: Object.fromEntries(
-      aiStages.map((s) => [
-        s,
+      aiStages.map((aiStage) => [
+        aiStage,
         {
-          model: s === "plan" ? "strong" : "medium",
-          effort: s === "plan" ? "high" : "medium",
+          model: aiStage === "plan" ? "strong" : "medium",
+          effort: aiStage === "plan" ? "high" : "medium",
         },
       ]),
     ) as Task["models"],
@@ -32,6 +33,7 @@ export function taskFixture(patch: Partial<Task> = {}): Task {
     ...patch,
   };
 }
+
 export function planFixture(patch: Partial<Plan> = {}): Plan {
   return {
     taskId: "task",

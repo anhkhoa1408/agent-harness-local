@@ -4,7 +4,6 @@ export type {
   AgentInput,
   AgentEvent,
   AgentRun,
-  NativeChildResult,
 } from "../../application/agent-execution";
 import type { AgentExecutionPort } from "../../application/agent-execution";
 import type { ModelCatalogPort } from "../../application/models";

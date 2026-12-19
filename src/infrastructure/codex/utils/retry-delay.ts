@@ -7,6 +7,7 @@ export async function waitForRetry(
   deadline: number,
 ): Promise<number> {
   await delay(Math.min(currentDelayMs, deadline - Date.now()));
+
   return Math.min(
     currentDelayMs * CodexLimits.RETRY_BACKOFF_FACTOR,
     CodexLimits.ROLLOUT_MAX_RETRY_DELAY_MS,

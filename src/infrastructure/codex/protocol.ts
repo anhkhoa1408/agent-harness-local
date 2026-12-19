@@ -1,5 +1,4 @@
-import { CodexPermissions } from "./constants/codex-permissions";
-import { ExecutionMode } from "../../domain/constants/execution-mode";
+import { approvalPolicy, sandboxType } from "./permissions";
 import { waitForRetry } from "./utils/retry-delay";
 import { CodexLimits } from "./constants/codex-limits";
 import { CodexRpcMethod } from "./constants/codex-rpc-method";
@@ -16,6 +15,7 @@ export async function requestThreadWhenRolloutReady(
 ) {
   const deadline = Date.now() + timeoutMs;
   let delay = CodexLimits.ROLLOUT_INITIAL_RETRY_DELAY_MS;
+
   for (;;) {
     try {
       return await rpc.request(method, params);
@@ -37,6 +37,7 @@ export async function requestThreadWhenRolloutReady(
     }
   }
 }
+
 export async function listDescendantThreads(
   rpc: JsonRpc,
   threadId: string,
@@ -44,6 +45,7 @@ export async function listDescendantThreads(
   const data: import("./rpc").RuntimeThread[] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
+
   do {
     const page: {
       data: import("./rpc").RuntimeThread[];
@@ -67,29 +69,27 @@ export async function listDescendantThreads(
       throw new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
     if (cursor) seen.add(cursor);
   } while (cursor);
+
   return data;
 }
+
 export function matchesAgentSettings(
   response: import("./rpc").ThreadResponse,
   input: DelegatedStageInput,
   child: boolean,
 ) {
   const choice = child ? input.model : ModelDefaults.PARENT;
+
   return (
     response.model === choice.model &&
     (!child || response.reasoningEffort === choice.effort) &&
     response.cwd === input.cwd &&
-    response.approvalPolicy ===
-      (input.executionMode === ExecutionMode.AUTO
-        ? CodexPermissions.APPROVAL_NEVER
-        : CodexPermissions.APPROVAL_ON_REQUEST) &&
-    response.sandbox?.type ===
-      (input.write
-        ? CodexPermissions.SANDBOX_TYPE_WORKSPACE_WRITE
-        : CodexPermissions.SANDBOX_TYPE_READ_ONLY) &&
+    response.approvalPolicy === approvalPolicy(input.executionMode) &&
+    response.sandbox?.type === sandboxType(input.write) &&
     response.sandbox.networkAccess === false
   );
 }
+
 export function verifyChildSpawn(
   args: unknown,
   assignment: ReturnType<typeof import("../context/prompts").stageAssignment>,
@@ -97,6 +97,7 @@ export function verifyChildSpawn(
 ) {
   if (!args || typeof args !== "object") return false;
   const spawn = args as Record<string, unknown>;
+
   return (
     spawn.task_name === assignment.task_name &&
     spawn.fork_turns === "none" &&

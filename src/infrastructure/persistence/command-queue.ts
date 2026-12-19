@@ -1,10 +1,7 @@
 import { PersistenceErrorCode } from "./constants/persistence-error-code";
 import { transaction } from "./database";
-import {
-  ControlCommandSchema,
-  type Task,
-  type ControlCommand,
-} from "../validation/contracts";
+import { ControlCommandSchema } from "../validation/contracts";
+import type { Task, ControlCommand } from "../../domain/contracts";
 import type { DatabaseSync } from "node:sqlite";
 import { json, type RecordBodyRow as Row } from "./serialization";
 
@@ -16,19 +13,24 @@ export function createCommandQueue(
     enqueue(raw: ControlCommand): boolean {
       const command = ControlCommandSchema.parse(raw);
       const body = json(command);
+
       return transaction(db, () => {
         const old = db
           .prepare("SELECT body FROM commands WHERE id=?")
           .get(command.id) as Row | undefined;
+
         if (old) {
           if (old.body !== body)
             throw new Error(PersistenceErrorCode.COMMAND_CONFLICT);
+
           return false;
         }
+
         getTask(command.taskId);
         db.prepare(
           "INSERT INTO commands(id,task_id,body,state) VALUES(?,?,?,'pending')",
         ).run(command.id, command.taskId, body);
+
         return true;
       });
     },
@@ -44,6 +46,7 @@ export function createCommandQueue(
         db.prepare(
           "UPDATE commands SET state='running' WHERE id=? AND state='pending'",
         ).run(command.id);
+
         return command;
       });
     },
@@ -52,7 +55,9 @@ export function createCommandQueue(
         db
           .prepare("SELECT body FROM commands WHERE state='running'")
           .all() as Row[]
-      ).map((r) => ControlCommandSchema.parse(JSON.parse(r.body)));
+      ).map((recordBodyRow) =>
+        ControlCommandSchema.parse(JSON.parse(recordBodyRow.body)),
+      );
     },
     finishCommand(id: string, outcome: unknown) {
       db.prepare(

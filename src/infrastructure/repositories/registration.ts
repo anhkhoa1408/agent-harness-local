@@ -10,6 +10,7 @@ export const registration: RepositoryRegistrationPort = {
   inspect: (input) =>
     inspectRepository(input.path, input.baseBranch, input.remote),
 };
+
 export function repositoryArtifacts(data: string): RepositoryArtifactPort {
   return {
     removeTaskArtifacts(id) {

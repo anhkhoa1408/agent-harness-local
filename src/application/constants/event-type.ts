@@ -6,6 +6,8 @@ export class EventType {
   static readonly APPROVAL_UNSUPPORTED = "approval.unsupported" as const;
   static readonly BASE_SYNCHRONIZED = "base.synchronized" as const;
   static readonly COMMAND_REJECTED = "command.rejected" as const;
+  static readonly CONTEXT_MODE_UNAVAILABLE =
+    "context_mode.unavailable" as const;
   static readonly FEATURE_COMPLETED = "feature.completed" as const;
   static readonly FEATURE_PROGRESS = "feature.progress" as const;
   static readonly PLAN_APPROVED = "plan.approved" as const;

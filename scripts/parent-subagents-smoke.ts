@@ -34,6 +34,7 @@ const client = await connectCodex();
 const children: string[] = [];
 let parentId: string | undefined;
 const summaries: object[] = [];
+
 async function runStage(
   stage: DelegatedStageInput["delegation"]["stage"],
   write: boolean,
@@ -71,13 +72,16 @@ async function runStage(
     }),
     { mode: 0o600 },
   );
+
   const onEvent = (event: AgentEvent) => {
     if (event.type === "parent") parentId = event.data.threadId;
+
     if (event.type === "child") {
       children.push(event.data.threadId);
       if (abortOnChild) controller.abort();
     }
   };
+
   try {
     const run = await client.runDelegatedStage(
       input,
@@ -95,11 +99,13 @@ async function runStage(
       permissions: write ? "workspace-write" : "read-only",
       status: "passed",
     });
+
     return run;
   } finally {
     clearTimeout(deadline);
   }
 }
+
 try {
   assert.ok(
     (await client.listModels()).some(

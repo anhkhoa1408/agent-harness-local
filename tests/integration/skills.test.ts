@@ -16,6 +16,7 @@ import {
 } from "../../src/infrastructure/context/skills";
 test("snapshots remain unchanged after bundled skill edits and include scoped nested rules", async () => {
   const root = await mkdtemp(join(tmpdir(), "harness-skills-"));
+
   try {
     await cp("agents", join(root, "agents"), { recursive: true });
     await cp("skills/context-mode", join(root, "skills/context-mode"), {
@@ -52,13 +53,15 @@ test("snapshots remain unchanged after bundled skill edits and include scoped ne
     expect(bundle.files.some((x) => x.content === "Nested conventions.")).toBe(
       true,
     );
-    expect(bundle.files.some((f) => f.id === "agent:ecc/tdd-guide")).toBe(true);
-    expect(bundle.files.some((f) => f.id === "agent:ecc/e2e-runner")).toBe(
-      false,
+    expect(bundle.files.some((file) => file.id === "agent:ecc/tdd-guide")).toBe(
+      true,
     );
-    expect(bundle.optionalFiles?.map((f) => f.id)).toEqual([
-      "agent:ecc/e2e-runner",
-    ]);
+    expect(
+      bundle.files.some((file) => file.id === "agent:ecc/e2e-runner"),
+    ).toBe(false);
+    expect(
+      bundle.optionalFiles?.map((optionalFile) => optionalFile.id),
+    ).toEqual(["agent:ecc/e2e-runner"]);
     const artifact = await snapshotBundle(bundle, join(root, "artifacts"));
     const before = JSON.parse(await readFile(artifact, "utf8"));
     bundle.optionalFiles![0].content = "Changed live memory";
@@ -80,6 +83,7 @@ test("snapshots remain unchanged after bundled skill edits and include scoped ne
 });
 test("missing required skill and conditional Lighthouse rule block instead of disappearing", async () => {
   const root = await mkdtemp(join(tmpdir(), "harness-rules-"));
+
   try {
     await cp("agents", join(root, "agents"), { recursive: true });
     await cp("skills/context-mode", join(root, "skills/context-mode"), {

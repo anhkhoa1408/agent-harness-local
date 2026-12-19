@@ -4,39 +4,30 @@ import { contained } from "../utils/contained-path";
 import { ExecutionErrorCode } from "./constants/execution-error-code";
 import { ExecutionLimits } from "./constants/execution-limits";
 
-import type { VisualReview } from "../../domain/contracts";
-import { visualChecks as mapVisualChecks } from "../../application/verification";
+import type { ScreenshotEvidence } from "../../application/verification";
 import { mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Task, Plan } from "../validation/contracts";
-import { VisualReviewSchema } from "../validation/contracts";
+import type { Task, Plan } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
+type Image = ScreenshotEvidence["actual"];
 
-import { gitText } from "../repositories/inspect";
+import { gitText } from "../repositories/git";
 
-export { evidenceExclusions } from "../../domain/evidence";
 export async function clearScreenshots(
   root: string,
   plan: Plan,
   checkId: string,
 ) {
   for (const shot of plan.uiVerification?.screenshots.filter(
-    (s) => s.checkId === checkId,
+    (screenshot) => screenshot.checkId === checkId,
   ) ?? []) {
     if (await gitText(root, ["ls-files", "--", shot.path]))
       throw new Error(ExecutionErrorCode.SCREENSHOT_OVERWRITES_SOURCE);
     await rm(await contained(root, shot.path), { force: true });
   }
 }
-type Image = { path: string; sha256: string };
-export type ScreenshotEvidence = {
-  id: string;
-  viewport: { width: number; height: number };
-  criterionIds: string[];
-  actual: Image;
-  reference: Image | null;
-};
+
 async function png(path: string) {
   if ((await stat(path)).size > ExecutionLimits.MAX_EVIDENCE_FILE_BYTES)
     throw new Error(ExecutionErrorCode.UI_IMAGE_TOO_LARGE);
@@ -53,12 +44,14 @@ async function png(path: string) {
     ) !== PngHeader.CHUNK_TYPE
   )
     throw new Error(ExecutionErrorCode.UI_INVALID_PNG);
+
   return {
     data,
     width: data.readUInt32BE(PngHeader.WIDTH_OFFSET),
     height: data.readUInt32BE(PngHeader.HEIGHT_OFFSET),
   };
 }
+
 export async function collectScreenshots(
   task: Task,
   plan: Plan,
@@ -69,8 +62,13 @@ export async function collectScreenshots(
   const folder = join(artifacts, "ui", randomUUID());
   await mkdir(folder, { recursive: true });
   const result: ScreenshotEvidence[] = [];
+
   for (const shot of plan.uiVerification?.screenshots ?? []) {
-    if (!checks.some((c) => c.id === shot.checkId && c.status === "passed"))
+    if (
+      !checks.some(
+        (check) => check.id === shot.checkId && check.status === "passed",
+      )
+    )
       throw new Error(ExecutionErrorCode.UI_E2E_NOT_PASSED);
     const actual = await png(await contained(root, shot.path));
     if (
@@ -78,11 +76,14 @@ export async function collectScreenshots(
       actual.height !== shot.viewport.height
     )
       throw new Error(ExecutionErrorCode.UI_VIEWPORT_MISMATCH);
+
     const copy = async (name: string, data: Buffer): Promise<Image> => {
       const path = join(folder, name);
       await writeFile(path, data, { mode: 0o600, flag: "wx" });
+
       return { path, sha256: contentHash(data.toString("base64")) };
     };
+
     result.push({
       id: shot.id,
       viewport: shot.viewport,
@@ -96,12 +97,17 @@ export async function collectScreenshots(
         : null,
     });
   }
+
   return result;
 }
+
 export async function verifyImageEvidence(checks: CheckResult[]) {
-  for (const check of checks.filter((c) => c.id.startsWith("ui:"))) {
+  for (const check of checks.filter((currentCheck) =>
+    currentCheck.id.startsWith("ui:"),
+  )) {
     if (!check.imageEvidence?.length)
       throw new Error(ExecutionErrorCode.UI_EVIDENCE_MISSING);
+
     for (const image of check.imageEvidence) {
       try {
         const data = (await png(image.path)).data;
@@ -112,20 +118,4 @@ export async function verifyImageEvidence(checks: CheckResult[]) {
       }
     }
   }
-}
-
-export function visualChecks(
-  task: Task,
-  plan: Plan,
-  fingerprint: string,
-  shots: ScreenshotEvidence[],
-  raw: VisualReview,
-) {
-  return mapVisualChecks(
-    task,
-    plan,
-    fingerprint,
-    shots,
-    VisualReviewSchema.parse(raw),
-  );
 }

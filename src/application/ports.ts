@@ -87,6 +87,13 @@ export type PreparationRecord = {
 };
 export type AnswerRecord = { answer: string; at: number };
 export type SessionRecord = { csrf: string; expiresAt: number };
+// Typed key/value slice over one record kind. A type only, not a base repository.
+export type RecordSlice<Value> = {
+  get(id: string): Value | null;
+  put(id: string, value: Value): void;
+  list(): Value[];
+  delete(id: string): void;
+};
 export interface UnitOfWork {
   atomic<T>(work: () => T): T;
 }
@@ -113,162 +120,32 @@ export interface ApplicationStore extends UnitOfWork {
     finish(id: string, outcome: unknown): void;
   };
   registry: { remove(repositoryId: string): string[] };
-  plans: {
-    get(id: string): Plan | null;
-    put(id: string, value: Plan): void;
-    list(): Plan[];
-    delete(id: string): void;
-  };
-  repositories: {
-    get(id: string): Repository | null;
-    put(id: string, value: Repository): void;
-    list(): Repository[];
-    delete(id: string): void;
-  };
-  settings: {
-    get(id: string): Settings | null;
-    put(id: string, value: Settings): void;
-    list(): Settings[];
-    delete(id: string): void;
-  };
-  profiles: {
-    get(id: string): RepoProfile | null;
-    put(id: string, value: RepoProfile): void;
-    list(): RepoProfile[];
-    delete(id: string): void;
-  };
-  planComments: {
-    get(id: string): PlanComment | null;
-    put(id: string, value: PlanComment): void;
-    list(): PlanComment[];
-    delete(id: string): void;
-  };
-  storyRuns: {
-    get(id: string): StoryRun | null;
-    put(id: string, value: StoryRun): void;
-    list(): StoryRun[];
-    delete(id: string): void;
-  };
-  storyExecutions: {
-    get(id: string): StoryExecution | null;
-    put(id: string, value: StoryExecution): void;
-    list(): StoryExecution[];
-    delete(id: string): void;
-  };
-  storyEvidence: {
-    get(id: string): StoryEvidence | null;
-    put(id: string, value: StoryEvidence): void;
-    list(): StoryEvidence[];
-    delete(id: string): void;
-  };
-  checks: {
-    get(id: string): CheckResult[] | null;
-    put(id: string, value: CheckResult[]): void;
-    list(): CheckResult[][];
-    delete(id: string): void;
-  };
-  reviews: {
-    get(id: string): Review | null;
-    put(id: string, value: Review): void;
-    list(): Review[];
-    delete(id: string): void;
-  };
-  acceptance: {
-    get(id: string): AcceptanceRecord | null;
-    put(id: string, value: AcceptanceRecord): void;
-    list(): AcceptanceRecord[];
-    delete(id: string): void;
-  };
-  deliveries: {
-    get(id: string): Delivery | null;
-    put(id: string, value: Delivery): void;
-    list(): Delivery[];
-    delete(id: string): void;
-  };
-  effects: {
-    get(id: string): EffectRecord | null;
-    put(id: string, value: EffectRecord): void;
-    list(): EffectRecord[];
-    delete(id: string): void;
-  };
-  artifacts: {
-    get(id: string): ArtifactRecord | null;
-    put(id: string, value: ArtifactRecord): void;
-    list(): ArtifactRecord[];
-    delete(id: string): void;
-  };
-  analyses: {
-    get(id: string): Analysis | null;
-    put(id: string, value: Analysis): void;
-    list(): Analysis[];
-    delete(id: string): void;
-  };
-  bundles: {
-    get(id: string): Bundle | null;
-    put(id: string, value: Bundle): void;
-    list(): Bundle[];
-    delete(id: string): void;
-  };
-  attempts: {
-    get(id: string): Attempt | null;
-    put(id: string, value: Attempt): void;
-    list(): Attempt[];
-    delete(id: string): void;
-  };
-  runtimes: {
-    get(id: string): RuntimeRecord | null;
-    put(id: string, value: RuntimeRecord): void;
-    list(): RuntimeRecord[];
-    delete(id: string): void;
-  };
-  parents: {
-    get(id: string): ParentRecord | null;
-    put(id: string, value: ParentRecord): void;
-    list(): ParentRecord[];
-    delete(id: string): void;
-  };
-  approvals: {
-    get(id: string): ApprovalRecord | null;
-    put(id: string, value: ApprovalRecord): void;
-    list(): ApprovalRecord[];
-    delete(id: string): void;
-  };
-  health: {
-    get(id: string): HealthRecord | null;
-    put(id: string, value: HealthRecord): void;
-    list(): HealthRecord[];
-    delete(id: string): void;
-  };
-  ownership: {
-    get(id: string): OwnershipRecord | null;
-    put(id: string, value: OwnershipRecord): void;
-    list(): OwnershipRecord[];
-    delete(id: string): void;
-  };
-  exclusions: {
-    get(id: string): ExclusionRecord | null;
-    put(id: string, value: ExclusionRecord): void;
-    list(): ExclusionRecord[];
-    delete(id: string): void;
-  };
-  preparations: {
-    get(id: string): PreparationRecord | null;
-    put(id: string, value: PreparationRecord): void;
-    list(): PreparationRecord[];
-    delete(id: string): void;
-  };
-  answers: {
-    get(id: string): AnswerRecord | null;
-    put(id: string, value: AnswerRecord): void;
-    list(): AnswerRecord[];
-    delete(id: string): void;
-  };
-  sessions: {
-    get(id: string): SessionRecord | null;
-    put(id: string, value: SessionRecord): void;
-    list(): SessionRecord[];
-    delete(id: string): void;
-  };
+  plans: RecordSlice<Plan>;
+  repositories: RecordSlice<Repository>;
+  settings: RecordSlice<Settings>;
+  profiles: RecordSlice<RepoProfile>;
+  planComments: RecordSlice<PlanComment>;
+  storyRuns: RecordSlice<StoryRun>;
+  storyExecutions: RecordSlice<StoryExecution>;
+  storyEvidence: RecordSlice<StoryEvidence>;
+  checks: RecordSlice<CheckResult[]>;
+  reviews: RecordSlice<Review>;
+  acceptance: RecordSlice<AcceptanceRecord>;
+  deliveries: RecordSlice<Delivery>;
+  effects: RecordSlice<EffectRecord>;
+  artifacts: RecordSlice<ArtifactRecord>;
+  analyses: RecordSlice<Analysis>;
+  bundles: RecordSlice<Bundle>;
+  attempts: RecordSlice<Attempt>;
+  runtimes: RecordSlice<RuntimeRecord>;
+  parents: RecordSlice<ParentRecord>;
+  approvals: RecordSlice<ApprovalRecord>;
+  health: RecordSlice<HealthRecord>;
+  ownership: RecordSlice<OwnershipRecord>;
+  exclusions: RecordSlice<ExclusionRecord>;
+  preparations: RecordSlice<PreparationRecord>;
+  answers: RecordSlice<AnswerRecord>;
+  sessions: RecordSlice<SessionRecord>;
 }
 export interface StoryRepositoryPort {
   resolveCommit(

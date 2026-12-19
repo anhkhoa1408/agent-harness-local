@@ -15,6 +15,7 @@ import { pipelineProgress } from "../../domain/pipeline-progress";
 export interface TaskDiffPort {
   diff(root: string, source: string): Promise<string>;
 }
+
 function isPendingApproval(
   task: Task | undefined,
   approval: ApprovalRecord,
@@ -38,14 +39,24 @@ export class DashboardService {
   task(id: string) {
     return this.store.tasks.get(id);
   }
+  // Same strictness as the worker lease (expires_at > now).
+  private workerOnline() {
+    const lease = this.store.health.get("worker");
+
+    return (
+      !!lease && this.runtime.now() - lease.at < WorkerLease.WORKER_LEASE_TTL_MS
+    );
+  }
   tasks() {
     const attemptsByTask = new Map<string, Attempt[]>();
+
     for (const attempt of this.store.attempts.list()) {
       const { taskId } = attempt;
       const attempts = attemptsByTask.get(taskId);
       if (attempts) attempts.push(attempt);
       else attemptsByTask.set(taskId, [attempt]);
     }
+
     return this.store.tasks.list().map((task) => ({
       ...task,
       pipeline: pipelineProgress(task, attemptsByTask.get(task.id) ?? []),
@@ -59,24 +70,23 @@ export class DashboardService {
     const command = this.validation.command({ ...(raw as object), taskId });
     if (command.expectedRevision !== task.revision)
       return { error: ApplicationErrorCode.REVISION_CONFLICT };
-    const health = this.store.health.get("worker");
-    if (
-      !health ||
-      this.runtime.now() - health.at > WorkerLease.WORKER_LEASE_TTL_MS
-    )
-      return { error: "worker_unavailable" as const };
+    if (!this.workerOnline())
+      return { error: ApplicationErrorCode.WORKER_UNAVAILABLE };
+
     return { accepted: this.store.commands.enqueue(command) };
   }
   async detail(taskId: string) {
     const { store, storyService, planService } = this;
     const task = this.task(taskId);
     let diff = "";
+
     if (task.worktree)
       try {
         diff = await this.repository.diff(task.worktree, task.sourceCommit);
       } catch {
         diff = "Diff unavailable";
       }
+
     return {
       task,
       stories: {
@@ -94,22 +104,27 @@ export class DashboardService {
       runtime: store.runtimes.get(task.id),
       approvals: store.approvals
         .list()
-        .filter((r) => r.taskId === task.id && isPendingApproval(task, r)),
+        .filter(
+          (approvalRecord) =>
+            approvalRecord.taskId === task.id &&
+            isPendingApproval(task, approvalRecord),
+        ),
       artifacts: store.artifacts
         .list()
-        .filter((r) => r.taskId === task.id)
-        .map((r) => ({ id: r.id, type: r.type })),
+        .filter((artifactRecord) => artifactRecord.taskId === task.id)
+        .map((artifactRecord) => ({
+          id: artifactRecord.id,
+          type: artifactRecord.type,
+        })),
       diff,
     };
   }
   health() {
     const lease = this.store.health.get("worker");
+
     return {
       app: "ready",
-      worker:
-        lease && this.runtime.now() - lease.at < WorkerLease.WORKER_LEASE_TTL_MS
-          ? "online"
-          : "offline",
+      worker: this.workerOnline() ? "online" : "offline",
       heartbeat: lease?.at ?? null,
     };
   }
@@ -117,8 +132,10 @@ export class DashboardService {
     const tasks = new Map(
       this.store.tasks.list().map((task) => [task.id, task]),
     );
+
     return this.store.approvals.list().flatMap((approval) => {
       const task = tasks.get(approval.taskId);
+
       return isPendingApproval(task, approval)
         ? [{ id: approval.id, taskId: task.id, taskTitle: task.title }]
         : [];

@@ -5,6 +5,7 @@ test("registration shows the missing branch reason and preserves input for retry
   page,
 }) => {
   const repo = await createTempRepo({});
+
   try {
     await page.goto("/");
     await page

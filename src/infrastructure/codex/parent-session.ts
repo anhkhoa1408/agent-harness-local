@@ -1,5 +1,4 @@
-import { ExecutionMode } from "../../domain/constants/execution-mode";
-import { CodexPermissions } from "./constants/codex-permissions";
+import { approvalPolicy, sandboxMode, sandboxType } from "./permissions";
 import { waitForRetry } from "./utils/retry-delay";
 import { ApplicationErrorCode } from "../../application/constants/index";
 import { CodexRpcMethod } from "./constants/codex-rpc-method";
@@ -30,7 +29,7 @@ export class ParentAgentSession {
     signal: AbortSignal,
   ): Promise<ParentSessionContext> {
     const rpc = this.rpc;
-    if (signal.aborted) throw new Error("interrupted");
+    if (signal.aborted) throw new Error(CodexErrorCode.INTERRUPTED);
     const preflightRequest = (method: string, params: unknown) =>
       rpc.request(method, params).catch(() => {
         throw new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
@@ -46,13 +45,8 @@ export class ParentAgentSession {
         cwd: input.cwd,
         runtimeWorkspaceRoots: [input.cwd],
         model: ModelDefaults.PARENT.model,
-        sandbox: input.write
-          ? CodexPermissions.SANDBOX_WORKSPACE_WRITE
-          : CodexPermissions.SANDBOX_READ_ONLY,
-        approvalPolicy:
-          input.executionMode === ExecutionMode.AUTO
-            ? CodexPermissions.APPROVAL_NEVER
-            : CodexPermissions.APPROVAL_ON_REQUEST,
+        sandbox: sandboxMode(input.write),
+        approvalPolicy: approvalPolicy(input.executionMode),
         developerInstructions: parentInstructions,
         config: {
           "features.multi_agent": true,
@@ -75,6 +69,7 @@ export class ParentAgentSession {
     const previous = new Set(
       (await listDescendantThreads(rpc, threadId)).map((t) => t.id),
     );
+
     for (const id of previous) {
       const read = await preflightRequest(CodexRpcMethod.THREAD_READ, {
         threadId: id,
@@ -87,7 +82,9 @@ export class ParentAgentSession {
       )
         throw new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
     }
-    if (signal.aborted) throw new Error("interrupted");
+
+    if (signal.aborted) throw new Error(CodexErrorCode.INTERRUPTED);
+
     if (input.threadId) {
       // Rejoining a loaded thread can retain its existing permissions despite resume overrides.
       await preflightRequest(CodexRpcMethod.THREAD_SETTINGS_UPDATE, {
@@ -95,20 +92,17 @@ export class ParentAgentSession {
         cwd: input.cwd,
         model: ModelDefaults.PARENT.model,
         effort: ModelDefaults.PARENT.effort,
-        approvalPolicy:
-          input.executionMode === ExecutionMode.AUTO
-            ? CodexPermissions.APPROVAL_NEVER
-            : CodexPermissions.APPROVAL_ON_REQUEST,
+        approvalPolicy: approvalPolicy(input.executionMode),
         sandboxPolicy: input.write
           ? {
-              type: CodexPermissions.SANDBOX_TYPE_WORKSPACE_WRITE,
+              type: sandboxType(true),
               writableRoots: [input.cwd],
               networkAccess: false,
               excludeTmpdirEnvVar: false,
               excludeSlashTmp: false,
             }
           : {
-              type: CodexPermissions.SANDBOX_TYPE_READ_ONLY,
+              type: sandboxType(false),
               networkAccess: false,
             },
       });
@@ -116,8 +110,9 @@ export class ParentAgentSession {
       const deadline =
         Date.now() + CodexLimits.AGENT_SETTINGS_SETTLE_TIMEOUT_MS;
       let delay = CodexLimits.ROLLOUT_INITIAL_RETRY_DELAY_MS;
+
       for (;;) {
-        if (signal.aborted) throw new Error("interrupted");
+        if (signal.aborted) throw new Error(CodexErrorCode.INTERRUPTED);
         response = await preflightRequest(CodexRpcMethod.THREAD_RESUME, {
           threadId,
           excludeTurns: true,
@@ -132,11 +127,13 @@ export class ParentAgentSession {
         delay = await waitForRetry(delay, deadline);
       }
     }
+
     if (!matchesAgentSettings(response, input, false))
       throw new Error(CodexErrorCode.SUBAGENT_CAPABILITY_UNAVAILABLE);
-    if (signal.aborted) throw new Error("interrupted");
+    if (signal.aborted) throw new Error(CodexErrorCode.INTERRUPTED);
     const assignment = stageAssignment(input);
     const receiptSchema = parentReceiptSchema(input);
+
     return { threadId, response, previous, assignment, receiptSchema };
   }
 }

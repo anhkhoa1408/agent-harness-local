@@ -43,6 +43,7 @@ test("create-task snapshots settings and checks repository again after catalog I
     tasks: {
       create: (value) => {
         created = structuredClone(value);
+
         return taskFixture(value);
       },
       get: () => taskFixture(),

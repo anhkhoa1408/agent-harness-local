@@ -1,3 +1,4 @@
+import { bundleKey } from "../../domain/utils/record-key";
 import {
   aiStages,
   type Task,
@@ -21,6 +22,12 @@ export interface PacketPort {
   path(artifacts: string, attemptId: string): string;
   write(path: string, value: unknown): Promise<void>;
 }
+
+// Liquid/Shopify theme tasks load the theme performance rules.
+export function mentionsShopifyTheme(requirement: string) {
+  return /\b(liquid|shopify)\b/i.test(requirement);
+}
+
 export type AgentContext = {
   store: ApplicationStore;
   artifacts(task: Task): string;
@@ -33,16 +40,16 @@ export class ContextPreparation {
   ) {}
   async freeze(task: Task) {
     const { store, artifacts, repository } = this.context;
-    if (aiStages.every((stage) => store.bundles.get(`${task.id}:${stage}`)))
+    if (aiStages.every((stage) => store.bundles.get(bundleKey(task.id, stage))))
       return;
     await this.io.sourceSnapshot(repository(task), async (root) => {
       for (const stage of aiStages) {
-        const key = `${task.id}:${stage}`;
+        const key = bundleKey(task.id, stage);
         if (store.bundles.get(key)) continue;
         const bundle = await this.io.resolve(
           stage,
           root,
-          /\b(liquid|shopify)\b/i.test(task.requirement),
+          mentionsShopifyTheme(task.requirement),
         );
         const path = await this.io.save(bundle, artifacts(task));
         store.bundles.put(key, bundle);
@@ -65,7 +72,7 @@ export class ContextPreparation {
     instructions?: string,
   ) {
     const { store, artifacts } = this.context;
-    const original = store.bundles.get(`${task.id}:${stage}`)!;
+    const original = store.bundles.get(bundleKey(task.id, stage))!;
     if (!instructions) return original;
     const bundle = {
       ...original,
@@ -77,6 +84,7 @@ export class ContextPreparation {
     const path = await this.io.save(bundle, artifacts(task));
     const id = `${task.id}-${bundle.hash}`;
     store.artifacts.put(id, { id, taskId: task.id, path, type: "context" });
+
     return bundle;
   }
 }

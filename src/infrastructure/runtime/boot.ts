@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+
 export function bootIdentity(): string | null {
   try {
     if (process.platform === "darwin")
@@ -9,5 +10,6 @@ export function bootIdentity(): string | null {
     if (process.platform === "linux")
       return readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
   } catch {}
+
   return null;
 }

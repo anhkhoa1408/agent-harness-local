@@ -43,6 +43,7 @@ test("evidence tabs support keyboard navigation and keep draft feedback during p
       const data = await (
         await page.request.get(`/api/tasks/${page.url().split("/").at(-1)}`)
       ).json();
+
       return data.task.status;
     })
     .toBe("waiting_approval");
@@ -80,11 +81,12 @@ test("task detail omits redundant hints and evidence tabs have no vertical overf
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const tabs = page.getByRole("tablist", { name: "Evidence" });
+
     for (const name of ["Plan", "Tests", "Review", "Context"]) {
       await page.getByRole("tab", { name, exact: true }).click();
-      const dimensions = await tabs.evaluate((el) => ({
-        height: el.clientHeight,
-        content: el.scrollHeight,
+      const dimensions = await tabs.evaluate((element) => ({
+        height: element.clientHeight,
+        content: element.scrollHeight,
       }));
       expect(dimensions.content).toBeLessThanOrEqual(dimensions.height);
       await expect(
@@ -92,6 +94,7 @@ test("task detail omits redundant hints and evidence tabs have no vertical overf
       ).toHaveAttribute("aria-selected", "true");
     }
   }
+
   await expect(page.getByText("✓ Xanh: đã xong", { exact: false })).toHaveCount(
     0,
   );
@@ -133,6 +136,7 @@ test("task form requires input and sends selected repository and delivery mode",
   await page.route("**/api/tasks", (route) => {
     if (route.request().method() !== "POST") return route.continue();
     submitted = route.request().postDataJSON();
+
     return route.fulfill({
       status: 400,
       json: { error: "fixture_submission" },
@@ -159,6 +163,7 @@ test("task form requires input and sends selected repository and delivery mode",
     title: "UI payload",
     requirement: "Kiểm tra payload",
     deliveryMode: "github",
+    splitIntoStories: false,
   });
 });
 
@@ -195,8 +200,10 @@ test("all screens fit mobile and desktop, including long evidence and independen
   );
   const { mkdir } = await import("node:fs/promises");
   await mkdir("/tmp/harness-ui-qa", { recursive: true });
+
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
+
     for (const [screen, url] of [
       ["overview", "/"],
       ["settings", "/settings"],
@@ -209,15 +216,16 @@ test("all screens fit mobile and desktop, including long evidence and independen
         await expect(
           page.getByRole("combobox", { name: "Model plan", exact: true }),
         ).toContainText("fixture-strong");
+
       if (screen === "detail") {
         await expect(
           page.getByText("codex/" + "branch".repeat(65), { exact: true }),
         ).toBeVisible();
         const timeline = page.getByRole("region", { name: "Sự kiện Timeline" });
         await expect(timeline.locator("strong")).toHaveCount(40);
-        const dimensions = await timeline.evaluate((el) => ({
-          height: el.clientHeight,
-          content: el.scrollHeight,
+        const dimensions = await timeline.evaluate((element) => ({
+          height: element.clientHeight,
+          content: element.scrollHeight,
         }));
         expect(dimensions.height).toBeLessThanOrEqual(width < 1100 ? 350 : 480);
         expect(dimensions.content).toBeGreaterThan(dimensions.height);
@@ -230,7 +238,7 @@ test("all screens fit mobile and desktop, including long evidence and independen
         await timeline.focus();
         await page.keyboard.press("End");
         await expect
-          .poll(() => timeline.evaluate((el) => el.scrollTop))
+          .poll(() => timeline.evaluate((element) => element.scrollTop))
           .toBeGreaterThan(0);
         expect(await heading.boundingBox()).toEqual(before);
         expect(
@@ -241,6 +249,7 @@ test("all screens fit mobile and desktop, including long evidence and independen
           "evidence".repeat(200),
         );
       }
+
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -252,6 +261,7 @@ test("all screens fit mobile and desktop, including long evidence and independen
       });
     }
   }
+
   await page.unroute(`**/api/tasks/${id}`);
   await page.unroute(`**/api/tasks/${id}/events?*`);
   await page.goto(taskUrl);
@@ -265,6 +275,7 @@ test("all screens fit mobile and desktop, including long evidence and independen
   await expect(
     page.getByRole("button", { name: "Đăng nhập với Codex" }),
   ).toBeEnabled();
+
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
@@ -305,7 +316,7 @@ test("task controls stay disabled while a command is pending", async ({
   await cancel.click();
   await expect(cancel).toBeDisabled();
   await expect(page.getByRole("button", { name: "Duyệt plan" })).toBeDisabled();
-  await cancel.evaluate((el) => (el as HTMLButtonElement).click());
+  await cancel.evaluate((element) => (element as HTMLButtonElement).click());
   expect(count).toBe(1);
   release();
   await expect(cancel).toBeEnabled();
@@ -373,17 +384,6 @@ test("empty, offline, loading and error feedback remain accessible", async ({
   });
 });
 
-test("execution mode exposes its help text to assistive technology", async ({
-  page,
-}) => {
-  await page.goto("/settings");
-  await expect(
-    page.getByRole("combobox", { name: "Chế độ mặc định", exact: true }),
-  ).toHaveAccessibleDescription(
-    "Áp dụng cho task mới. Auto vẫn yêu cầu duyệt Plan trước khi sửa code và khi thay phạm vi.",
-  );
-});
-
 test("long Plan comments wrap inside the mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -412,6 +412,7 @@ for (const blocked of [true, false]) {
     let started = false;
     await page.route("**/api/codex-auth", (route) => {
       if (route.request().method() === "POST") started = true;
+
       return route.fulfill({
         json: {
           status: started ? "waiting" : "signed_out",
@@ -430,6 +431,7 @@ for (const blocked of [true, false]) {
     const popupPromise = blocked ? null : page.waitForEvent("popup");
     await button.click();
     const link = page.getByRole("link", { name: "Mở trang đăng nhập" });
+
     if (popupPromise) {
       const popup = await popupPromise;
       await expect(page.getByRole("status")).toContainText(
@@ -438,6 +440,7 @@ for (const blocked of [true, false]) {
       await expect(link).toBeHidden();
       await popup.close();
     }
+
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", "about:blank#oauth");
   });

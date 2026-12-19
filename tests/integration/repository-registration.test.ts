@@ -19,6 +19,7 @@ test("registration reports actionable errors without persisting invalid reposito
   const handle = createHttpHandler(store, plain, async () => []);
   const base = "http://127.0.0.1:3100",
     host = "127.0.0.1:3100";
+
   try {
     const boot = bootstrapSession(
       new Request(base + "/session", {
@@ -56,6 +57,7 @@ test("registration reports actionable errors without persisting invalid reposito
           body: JSON.stringify({ path, baseBranch, remote }),
         }),
       );
+
     for (const [path, branch, remote, code, detail] of [
       [
         join(plain, "missing"),
@@ -85,6 +87,7 @@ test("registration reports actionable errors without persisting invalid reposito
       expect(body.details[0]).not.toContain("Command failed");
       expect(store.listRecords("repository")).toEqual([]);
     }
+
     const response = await register(repo.root);
     expect(response.status).toBe(201);
     expect((await response.json()).root).toBe(repo.root);

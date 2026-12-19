@@ -16,7 +16,7 @@ import type { RuntimePort } from "../runtime";
 import type { StoryStatePort } from "./state";
 
 const started = (runs: StoryRun[]) =>
-  runs.some((r) => r.state !== "pending" || r.childTaskId);
+  runs.some((run) => run.state !== StoryRunState.PENDING || run.childTaskId);
 
 export function validateStoryReplan(
   store: ApplicationStore,
@@ -59,6 +59,7 @@ export function approveStorySelection(
     const ordered = selectedStories(plan, selection);
     const old = stories.getExecution(task.id);
     const runs = stories.listStoryRuns(task.id);
+
     if (old && started(runs)) {
       if (
         old.selection.mode !== selection.mode ||
@@ -68,10 +69,12 @@ export function approveStorySelection(
         throw new Error(ApplicationErrorCode.STORY_SELECTION_LOCKED);
       stories.validateStoryReplan(task, plan);
     }
+
     const retain = !!old && started(runs);
+
     for (const story of ordered) {
       const prior = retain
-        ? runs.find((r) => r.storyId === story.id)
+        ? runs.find((currentRun) => currentRun.storyId === story.id)
         : undefined;
       const run: StoryRun = {
         featureId: task.id,
@@ -85,11 +88,14 @@ export function approveStorySelection(
       run.planVersion = plan.version;
       store.storyRuns.put(storyKey(run), run);
     }
+
     const active = ordered.find(
-      (s) =>
+      (story) =>
         !runs.some(
-          (r) =>
-            retain && r.storyId === s.id && r.state === StoryRunState.COMPLETED,
+          (run) =>
+            retain &&
+            run.storyId === story.id &&
+            run.state === StoryRunState.COMPLETED,
         ),
     );
     store.storyExecutions.put(task.id, {

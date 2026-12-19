@@ -14,4 +14,13 @@ export class CodexErrorCode {
     "subagent_capability_unavailable" as const;
   static readonly RUNTIME_INVALID_MESSAGE = "runtime_invalid_message" as const;
   static readonly RUNTIME_DISCONNECTED = "runtime_disconnected" as const;
+  static readonly INTERRUPTED = "interrupted" as const;
+  static readonly AGENT_FAILED = "agent_failed" as const;
+  static readonly SUBAGENT_INCOMPLETE = "subagent_incomplete" as const;
+  static readonly SUBAGENT_REUSE_VIOLATION =
+    "subagent_reuse_violation" as const;
+  static readonly PARENT_TOOL_VIOLATION =
+    "parent_tool_violation: runtime_state_unknown" as const;
+  static readonly LOGIN_EXPIRED = "login_expired" as const;
+  static readonly LOGIN_FAILED = "login_failed" as const;
 }

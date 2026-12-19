@@ -12,6 +12,7 @@ import { createPrepareHandler } from "./handlers/prepare";
 import { createVerifyHandler } from "./handlers/verify";
 import { createDeliverHandler } from "./handlers/deliver";
 import { createReviewHandler } from "./handlers/review";
+
 export function unavailableHandlers(): Handlers {
   return Object.fromEntries(
     stages.map((stage) => [
@@ -25,6 +26,7 @@ export function unavailableHandlers(): Handlers {
     ]),
   ) as unknown as Handlers;
 }
+
 export function createHandlers(context: StageHandlerContext): Handlers {
   const { storyService } = context;
   const handlers: Handlers = {
@@ -39,6 +41,7 @@ export function createHandlers(context: StageHandlerContext): Handlers {
     deliver: createDeliverHandler(context),
     review: createReviewHandler(context),
   };
+
   return Object.fromEntries(
     stages.map((stage) => [
       stage,
@@ -52,6 +55,7 @@ export function createHandlers(context: StageHandlerContext): Handlers {
           ].some((value) => value === stage)
         )
           await storyService.assertSharedHead(task);
+
         return handlers[stage](
           [
             PipelineStage.IMPLEMENT,

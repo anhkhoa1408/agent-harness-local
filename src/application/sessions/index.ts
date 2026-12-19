@@ -4,7 +4,7 @@ import type { RuntimePort } from "../runtime";
 export interface SessionCryptoPort {
   token(): string;
   hash(value: string): string;
-  equal(a: string, b: string): boolean;
+  equal(left: string, right: string): boolean;
 }
 export { SessionLimits } from "./constants/session-limits";
 export class SessionService {
@@ -15,6 +15,7 @@ export class SessionService {
   ) {}
   read(token: string): SessionRecord | null {
     const session = this.data.sessions.get(this.crypto.hash(token));
+
     return session && session.expiresAt > this.runtime.now() ? session : null;
   }
   create() {
@@ -24,6 +25,7 @@ export class SessionService {
       csrf,
       expiresAt: this.runtime.now() + SessionLimits.TTL_SECONDS * 1000,
     });
+
     return token;
   }
   checkCsrf(csrf: string, expected: string) {

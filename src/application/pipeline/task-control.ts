@@ -1,3 +1,4 @@
+import { StoryMode } from "../../domain/constants/story-mode";
 import { ApplicationErrorCode, EventType } from "../constants/index";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
@@ -18,14 +19,17 @@ export function processTaskControl(
   storyService: StoryService,
   active: ActiveStageAttempt | null,
   task: Task,
-  c: ControlCommand,
+  controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
 ) {
-  if (c.kind === "pause" || c.kind === "cancel") {
+  if (controlCommand.kind === "pause" || controlCommand.kind === "cancel") {
     for (const run of storyService
       .listStoryRuns(task.id)
-      .filter((r) => r.childTaskId && r.state !== StoryRunState.COMPLETED)) {
+      .filter(
+        (storyRun) =>
+          storyRun.childTaskId && storyRun.state !== StoryRunState.COMPLETED,
+      )) {
       const child = store.tasks.get(run.childTaskId!);
       if (
         ![TaskStatus.COMPLETED, TaskStatus.CANCELLED].some(
@@ -33,35 +37,43 @@ export function processTaskControl(
         )
       )
         store.commands.enqueue({
-          id: `${c.id}:child:${child.id}`,
+          id: `${controlCommand.id}:child:${child.id}`,
           taskId: child.id,
-          kind: c.kind,
+          kind: controlCommand.kind,
           expectedRevision: child.revision,
           payload: {},
         });
     }
+
     if (active?.taskId === task.id) {
       active.stop =
-        c.kind === "pause" ? TaskStatus.PAUSED : TaskStatus.CANCELLED;
+        controlCommand.kind === "pause"
+          ? TaskStatus.PAUSED
+          : TaskStatus.CANCELLED;
       active.abort.abort();
     } else
       store.tasks.update(
         task.id,
         task.revision,
         {
-          status: c.kind === "pause" ? TaskStatus.PAUSED : TaskStatus.CANCELLED,
+          status:
+            controlCommand.kind === "pause"
+              ? TaskStatus.PAUSED
+              : TaskStatus.CANCELLED,
           resumeStage: task.stage,
           reason: null,
         },
-        event(`task.${c.kind}`),
+        event(`task.${controlCommand.kind}`),
       );
+
     if (!active || active.taskId !== task.id) {
       const run = storyService
         .listStoryRuns(task.featureId ?? task.id)
-        .find((r) =>
+        .find((storyRun) =>
           task.featureId
-            ? r.childTaskId === task.id
-            : r.storyId === storyService.getExecution(task.id)?.activeStoryId,
+            ? storyRun.childTaskId === task.id
+            : storyRun.storyId ===
+              storyService.getExecution(task.id)?.activeStoryId,
         );
       if (
         run &&
@@ -74,27 +86,38 @@ export function processTaskControl(
           updatedAt: runtime.now(),
         });
     }
-  } else if (c.kind === "configure") {
+  } else if (controlCommand.kind === "configure") {
     if (task.status === TaskStatus.RUNNING)
       throw new Error(ApplicationErrorCode.STAGE_BOUNDARY_REQUIRED);
-    const p = c.payload as {
+    const currentPayload = controlCommand.payload as {
       models?: unknown;
       deliveryMode?: unknown;
       executionMode?: unknown;
     };
     const patch: Partial<Task> = {};
-    if (p.executionMode !== undefined)
-      patch.executionMode = validation.executionMode(p.executionMode);
-    if (p.models) patch.models = applyEffortPolicy(validation.models(p.models));
-    if (p.deliveryMode === "local" || p.deliveryMode === "github")
-      patch.deliveryMode = p.deliveryMode;
+    if (currentPayload.executionMode !== undefined)
+      patch.executionMode = validation.executionMode(
+        currentPayload.executionMode,
+      );
+    if (currentPayload.models)
+      patch.models = applyEffortPolicy(
+        validation.models(currentPayload.models),
+      );
+    if (
+      currentPayload.deliveryMode === "local" ||
+      currentPayload.deliveryMode === "github"
+    )
+      patch.deliveryMode = currentPayload.deliveryMode;
     store.tasks.update(
       task.id,
       task.revision,
       patch,
       event(EventType.TASK_CONFIGURED),
     );
-  } else if (c.kind === "resume" || c.kind === "start") {
+  } else if (
+    controlCommand.kind === "resume" ||
+    controlCommand.kind === "start"
+  ) {
     if (
       ![
         TaskStatus.PAUSED,
@@ -106,12 +129,16 @@ export function processTaskControl(
       throw new Error(DomainErrorCode.INVALID_STATUS);
     if (task.reason === ApplicationErrorCode.RUNTIME_STATE_UNKNOWN)
       throw new Error(ApplicationErrorCode.RUNTIME_RECONCILIATION_REQUIRED);
-    const e = storyService.getExecution(task.id);
+    const execution = storyService.getExecution(task.id);
     const pending =
-      e?.selection.mode === "separate_pr"
+      execution?.selection.mode === StoryMode.SEPARATE_PR
         ? storyService
             .listStoryRuns(task.id)
-            .find((r) => r.childTaskId && r.state !== StoryRunState.COMPLETED)
+            .find(
+              (storyRun) =>
+                storyRun.childTaskId &&
+                storyRun.state !== StoryRunState.COMPLETED,
+            )
         : undefined;
     if (pending) {
       const child = store.tasks.get(pending.childTaskId!);
@@ -121,7 +148,7 @@ export function processTaskControl(
         )
       )
         store.commands.enqueue({
-          id: `${c.id}:child:${child.id}`,
+          id: `${controlCommand.id}:child:${child.id}`,
           taskId: child.id,
           kind: "resume",
           expectedRevision: child.revision,

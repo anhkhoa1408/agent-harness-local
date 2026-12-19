@@ -64,11 +64,13 @@ test("long plan steps have a readable overview and keyboard-accessible details w
   await details.focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("aria-expanded", "true");
+
   for (const label of ["Việc cần làm", "Đầu vào", "Kết quả", "Cách kiểm tra"]) {
     await expect(
       first.getByRole("heading", { name: label, exact: true }),
     ).toBeVisible();
   }
+
   for (const sentence of [
     "Thêm @playwright/test phiên bản 1.56.1.",
     "Chạy node tests/canvas/run-e2e.mjs.",
@@ -85,7 +87,9 @@ test("long plan steps have a readable overview and keyboard-accessible details w
     ).toContainText(sentence);
     await expect(first.getByText(sentence, { exact: true })).toBeVisible();
   }
+
   await mkdir("/tmp/harness-plan-qa", { recursive: true });
+
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
@@ -95,6 +99,7 @@ test("long plan steps have a readable overview and keyboard-accessible details w
       path: `/tmp/harness-plan-qa/steps-${width}.png`,
     });
   }
+
   await details.focus();
   await page.keyboard.press("Space");
   await expect(details).toHaveAttribute("aria-expanded", "false");

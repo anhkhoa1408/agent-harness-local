@@ -14,6 +14,7 @@ export function createReviewHandler(
 ): StageHandler {
   const { store, planOf, stageTask, fingerprint, storyService, executor } =
     context;
+
   return async (task, signal) => {
     storyService.assertEvidence(task);
     const plan = planOf(task);
@@ -61,6 +62,7 @@ export function createReviewHandler(
         reason: errors.join(","),
         output: review,
       };
+
     return { ...nextAfterReview(task, review), output: review };
   };
 }

@@ -3,7 +3,7 @@ import { Parser } from "tap-parser";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import type { CheckSpec } from "../../domain/contracts";
 import type { EvidenceCounts as Counts } from "../../application/verification";
-export { evaluateCheck } from "../../domain/check-evidence";
+
 export async function parseEvidence(
   format: CheckSpec["reportFormat"],
   text: string,
@@ -17,17 +17,18 @@ export async function parseEvidence(
       let failed = 0;
       parser.on("result", (result) => {
         if (result.closingTestPoint) return;
+
         if (result.skip || result.todo) skipped++;
         else {
           executed++;
           if (!result.ok) failed++;
         }
       });
-      parser.on("complete", (r) =>
+      parser.on("complete", (currentEvent) =>
         resolve({
           executed,
-          failed: r.ok ? failed : Math.max(1, failed),
-          skipped: Math.max(skipped, r.skip + r.todo),
+          failed: currentEvent.ok ? failed : Math.max(1, failed),
+          skipped: Math.max(skipped, currentEvent.skip + currentEvent.todo),
         }),
       );
       parser.end(text);
@@ -41,22 +42,29 @@ export async function parseEvidence(
   let executed = 0;
   let failed = 0;
   let skipped = 0;
+
   function walk(value: unknown) {
     if (!value || typeof value !== "object") return;
-    for (const [key, v] of Object.entries(value)) {
+
+    for (const [key, currentValue] of Object.entries(value)) {
       if (key === "testcase") {
-        for (const c of Array.isArray(v) ? v : [v]) {
+        for (const item of Array.isArray(currentValue)
+          ? currentValue
+          : [currentValue]) {
           executed++;
-          if (c && typeof c === "object") {
-            if ("failure" in c || "error" in c) failed++;
-            if ("skipped" in c) skipped++;
+
+          if (item && typeof item === "object") {
+            if ("failure" in item || "error" in item) failed++;
+            if ("skipped" in item) skipped++;
           }
         }
-      } else walk(v);
+      } else walk(currentValue);
     }
   }
+
   if (!xml.testsuites && !xml.testsuite)
     throw new Error(ExecutionErrorCode.INVALID_JUNIT);
   walk(xml);
+
   return { executed, failed, skipped };
 }

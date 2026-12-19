@@ -13,6 +13,7 @@ import {
   registration,
   repositoryArtifacts,
 } from "../infrastructure/repositories/registration";
+
 export function createServices(
   store: Store,
   data = ".harness",
@@ -34,6 +35,7 @@ export function createServices(
     validation,
     systemRuntime,
   );
+
   return {
     store: repositories,
     models,

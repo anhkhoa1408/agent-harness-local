@@ -16,21 +16,8 @@ import { randomUUID } from "node:crypto";
 import { type Repository } from "../../domain/contracts";
 const exec = promisify(execFile);
 import { RepositoryRegistrationError } from "../../application/repositories";
-export { RepositoryRegistrationError } from "../../application/repositories";
-export async function gitText(
-  root: string,
-  args: string[],
-  signal?: AbortSignal,
-): Promise<string> {
-  return (
-    await exec("git", ["-C", root, ...args], {
-      maxBuffer: RepositoryLimits.GIT_MAX_BUFFER_BYTES,
-      signal,
-      timeout: RepositoryLimits.GIT_COMMAND_TIMEOUT_MS,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-    })
-  ).stdout.trim();
-}
+import { gitText, splitNullSeparated } from "./git";
+
 export async function inspectRepository(
   path: string,
   baseBranch: string,
@@ -40,6 +27,7 @@ export async function inspectRepository(
     "repository_path_unavailable",
     `Đường dẫn “${path}” không tồn tại, không phải thư mục hoặc không thể truy cập từ máy/container chạy Harness.`,
   );
+
   try {
     if (!(await stat(path)).isDirectory()) throw failure;
     failure = new RepositoryRegistrationError(
@@ -63,6 +51,7 @@ export async function inspectRepository(
       "--verify",
       `${baseBranch}^{commit}`,
     ]);
+
     if (remote) {
       failure = new RepositoryRegistrationError(
         "repository_remote_unavailable",
@@ -70,10 +59,12 @@ export async function inspectRepository(
       );
       await gitText(root, ["remote", "get-url", remote]);
     }
+
     failure = new RepositoryRegistrationError(
       "repository_inspection_failed",
       "Không thể đọc trạng thái repository. Kiểm tra quyền truy cập và cấu hình Git của repo.",
     );
+
     return {
       id: randomUUID(),
       root,
@@ -86,16 +77,16 @@ export async function inspectRepository(
     throw failure;
   }
 }
+
 export async function sourceDocuments(
   repo: Repository,
 ): Promise<{ path: string; content: string }[]> {
-  const paths = (
-    await gitText(repo.root, ["ls-tree", "-r", "--name-only", "-z", repo.head])
-  )
-    .split("\0")
-    .filter(Boolean);
+  const paths = splitNullSeparated(
+    await gitText(repo.root, ["ls-tree", "-r", "--name-only", "-z", repo.head]),
+  );
   const docs: { path: string; content: string }[] = [];
   let total = 0;
+
   for (const path of paths) {
     if (
       /(^|\/)(\.env(?:\.|$)|node_modules\/|\.git\/)|\.(pem|key|p12|png|jpg|pdf|lock)$|(^|\/)(id_rsa|credentials)/i.test(
@@ -120,19 +111,23 @@ export async function sourceDocuments(
     docs.push({ path, content });
     total += size;
   }
+
   return docs;
 }
+
 export async function withSourceSnapshot<T>(
   repo: Repository,
   work: (path: string) => Promise<T>,
 ): Promise<T> {
   const snapshot = await mkdtemp(join(tmpdir(), "harness-source-"));
+
   try {
     for (const doc of await sourceDocuments(repo)) {
       const target = join(snapshot, doc.path);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, doc.content);
     }
+
     return await work(snapshot);
   } finally {
     await rm(snapshot, { recursive: true, force: true });

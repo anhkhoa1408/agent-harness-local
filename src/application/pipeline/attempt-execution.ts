@@ -20,35 +20,62 @@ import type {
   ActiveStageAttempt,
 } from "../pipeline-contracts";
 import { workerEvent as event } from "./events";
-export async function executeStageAttempt(
-  store: ApplicationStore,
-  handlers: Handlers,
+
+export type StageAttemptContext = {
+  store: ApplicationStore;
+  handlers: Handlers;
+  storyService: StoryService;
+  bootId: string | null;
+  // Task as read from the queue, before the claim moved it to running.
+  queuedTask: Task;
+  // Task returned by the claim transaction; passed to the stage handler.
+  runningTask: Task;
+  attempt: Attempt;
+  entry: ActiveStageAttempt;
+  // Worker shutdown signal (not the attempt's own abort controller).
+  signal: AbortSignal;
+  hasLostLease: () => boolean;
+  runtime: RuntimePort;
+};
+
+export function findStoryRun(
   storyService: StoryService,
-  bootId: string | null,
-  next: Task,
+  queuedTask: Task,
   attempt: Attempt,
-  task: Task,
-  entry: ActiveStageAttempt,
-  signal: AbortSignal,
-  hasLostLease: () => boolean,
-  runtime: RuntimePort,
 ) {
+  return storyService
+    .listStoryRuns(queuedTask.featureId ?? queuedTask.id)
+    .find((run) => run.storyId === attempt.storyId);
+}
+
+export async function executeStageAttempt(context: StageAttemptContext) {
+  const {
+    store,
+    handlers,
+    storyService,
+    bootId,
+    queuedTask,
+    runningTask,
+    attempt,
+    entry,
+    signal,
+    hasLostLease,
+    runtime,
+  } = context;
   const abort = entry.abort;
 
   try {
-    const result = await handlers[next.stage](
-      task,
+    const result = await handlers[queuedTask.stage](
+      runningTask,
       AbortSignal.any([
         abort.signal,
         AbortSignal.timeout(WorkerTiming.STAGE_TIMEOUT_MS),
       ]),
     );
     if (hasLostLease()) return;
-    const current = store.tasks.get(next.id);
+    const current = store.tasks.get(queuedTask.id);
     store.atomic(() => {
-      const run = storyService
-        .listStoryRuns(next.featureId ?? next.id)
-        .find((r) => r.storyId === attempt.storyId);
+      const run = findStoryRun(storyService, queuedTask, attempt);
       if (
         run &&
         run.state !== StoryRunState.COMPLETED &&
@@ -87,14 +114,14 @@ export async function executeStageAttempt(
             reason: result.reason,
           },
           event(EventType.STAGE_COMPLETED, {
-            stage: next.stage,
+            stage: queuedTask.stage,
             output: result.output,
           }),
         );
     });
   } catch (error) {
     if (hasLostLease()) return;
-    const current = store.tasks.get(next.id);
+    const current = store.tasks.get(queuedTask.id);
     const message = errorMessage(error, String);
     const unknown = message.includes(
       ApplicationErrorCode.RUNTIME_STATE_UNKNOWN,
@@ -106,9 +133,7 @@ export async function executeStageAttempt(
           reason: ApplicationErrorCode.RUNTIME_STATE_UNKNOWN,
           bootId,
         });
-      const run = storyService
-        .listStoryRuns(next.featureId ?? next.id)
-        .find((r) => r.storyId === attempt.storyId);
+      const run = findStoryRun(storyService, queuedTask, attempt);
       if (run && run.state !== StoryRunState.COMPLETED)
         store.storyRuns.put(storyKey(run), {
           ...run,

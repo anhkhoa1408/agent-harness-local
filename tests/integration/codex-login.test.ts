@@ -29,6 +29,7 @@ async function fixture(mode = "success", timeoutMs = 5000) {
   );
   await chmod(binary, 0o700);
   const login = new CodexLogin(binary, timeoutMs);
+
   return {
     login,
     root,
@@ -40,57 +41,60 @@ async function fixture(mode = "success", timeoutMs = 5000) {
 }
 
 test("browser OAuth starts once, exposes only authorization URL and restores saved login", async () => {
-  const f = await fixture();
+  const setup = await fixture();
+
   try {
-    expect((await f.login.status()).status).toBe("signed_out");
-    await Promise.all([f.login.start(), f.login.start()]);
+    expect((await setup.login.status()).status).toBe("signed_out");
+    await Promise.all([setup.login.start(), setup.login.start()]);
     await vi.waitFor(async () => {
-      expect((await f.login.status()).authorizationUrl).toContain(
+      expect((await setup.login.status()).authorizationUrl).toContain(
         "https://auth.openai.com/oauth/authorize?",
       );
     });
-    expect(await readFile(join(f.root, "starts"), "utf8")).toBe("1");
+    expect(await readFile(join(setup.root, "starts"), "utf8")).toBe("1");
     await vi.waitFor(async () =>
-      expect((await f.login.status()).status).toBe("authenticated"),
+      expect((await setup.login.status()).status).toBe("authenticated"),
     );
-    expect((await new CodexLogin(join(f.root, "codex")).status()).status).toBe(
-      "authenticated",
-    );
-    expect((await f.login.status()).authorizationUrl).toBeNull();
+    expect(
+      (await new CodexLogin(join(setup.root, "codex")).status()).status,
+    ).toBe("authenticated");
+    expect((await setup.login.status()).authorizationUrl).toBeNull();
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("failed login redacts CLI diagnostics and permits retry", async () => {
-  const f = await fixture("fail");
+  const setup = await fixture("fail");
+
   try {
-    await f.login.start();
+    await setup.login.start();
     await vi.waitFor(async () =>
-      expect((await f.login.status()).status).toBe("error"),
+      expect((await setup.login.status()).status).toBe("error"),
     );
-    expect(JSON.stringify(await f.login.status())).not.toContain("secret");
-    await f.login.start();
+    expect(JSON.stringify(await setup.login.status())).not.toContain("secret");
+    await setup.login.start();
     await vi.waitFor(async () =>
-      expect(await readFile(join(f.root, "starts"), "utf8")).toBe("11"),
+      expect(await readFile(join(setup.root, "starts"), "utf8")).toBe("11"),
     );
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("cancel and timeout stop the pending login process", async () => {
-  const f = await fixture("pending", 250);
+  const setup = await fixture("pending", 250);
+
   try {
-    await f.login.start();
+    await setup.login.start();
     await vi.waitFor(async () =>
-      expect((await f.login.status()).error).toBe("login_expired"),
+      expect((await setup.login.status()).error).toBe("login_expired"),
     );
-    await f.login.start();
-    await f.login.cancel();
-    expect((await f.login.status()).status).toBe("signed_out");
+    await setup.login.start();
+    await setup.login.cancel();
+    expect((await setup.login.status()).status).toBe("signed_out");
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
@@ -101,22 +105,25 @@ test("missing Codex binary is reported without returning process errors", async 
 });
 
 test("a slow status request cannot overwrite a newly started OAuth session", async () => {
-  const f = await fixture("race");
+  const setup = await fixture("race");
+
   try {
-    const previousStatus = f.login.status();
+    const previousStatus = setup.login.status();
     await vi.waitFor(async () =>
-      expect(await readFile(join(f.root, "status-count"), "utf8")).toBe("1"),
+      expect(await readFile(join(setup.root, "status-count"), "utf8")).toBe(
+        "1",
+      ),
     );
-    await f.login.start();
+    await setup.login.start();
     await vi.waitFor(async () =>
-      expect((await f.login.status()).status).toBe("waiting"),
+      expect((await setup.login.status()).status).toBe("waiting"),
     );
     await previousStatus;
-    expect((await f.login.status()).status).toBe("waiting");
-    expect((await f.login.status()).authorizationUrl).toContain(
+    expect((await setup.login.status()).status).toBe("waiting");
+    expect((await setup.login.status()).authorizationUrl).toContain(
       "https://auth.openai.com/oauth/authorize?",
     );
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });

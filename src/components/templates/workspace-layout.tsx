@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { WorkspaceNavigation } from "@/components/organisms/workspace-navigation";
 import { PermissionNotifications } from "@/components/organisms/permission-notifications";
+
 export function WorkspaceLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+
   return (
     <>
       <WorkspaceNavigation pathname={pathname} />

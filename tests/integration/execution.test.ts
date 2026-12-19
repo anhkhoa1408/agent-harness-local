@@ -14,34 +14,39 @@ import { taskFixture, planFixture } from "../support/task-fixture";
 import { inspectRepository } from "../../src/infrastructure/repositories/inspect";
 import { prepareWorktree } from "../../src/infrastructure/repositories/worktree";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 test("fingerprint survives staging and committing a deletion or rename", async () => {
-  const f = await createTempRepo({ "old.js": "original", "gone.js": "delete" });
+  const repository = await createTempRepo({
+    "old.js": "original",
+    "gone.js": "delete",
+  });
+
   try {
-    const base = await gitText(f.root, ["rev-parse", "HEAD"]);
-    await rm(join(f.root, "gone.js"));
-    await rm(join(f.root, "old.js"));
-    await writeFile(join(f.root, "new.js"), "original");
-    const before = await fingerprintWorktree(f.root, [], base);
-    await gitText(f.root, ["add", "-A"]);
-    expect(await fingerprintWorktree(f.root, [], base)).toBe(before);
-    await gitText(f.root, ["commit", "-m", "rename and delete"]);
-    expect(await fingerprintWorktree(f.root, [], base)).toBe(before);
+    const base = await gitText(repository.root, ["rev-parse", "HEAD"]);
+    await rm(join(repository.root, "gone.js"));
+    await rm(join(repository.root, "old.js"));
+    await writeFile(join(repository.root, "new.js"), "original");
+    const before = await fingerprintWorktree(repository.root, [], base);
+    await gitText(repository.root, ["add", "-A"]);
+    expect(await fingerprintWorktree(repository.root, [], base)).toBe(before);
+    await gitText(repository.root, ["commit", "-m", "rename and delete"]);
+    expect(await fingerprintWorktree(repository.root, [], base)).toBe(before);
   } finally {
-    await f.dispose();
+    await repository.dispose();
   }
 });
 import { runProcess } from "../../src/infrastructure/execution/process";
 import { runChecks } from "../../src/bootstrap/verification";
 test("isolates dirty source, retries same worktree, fingerprints untracked and ignored tracked files", async () => {
-  const f = await createTempRepo({
+  const repository = await createTempRepo({
       "app.js": "original",
       ".gitignore": "build/\n",
     }),
     dir = await mkdtemp(join(tmpdir(), "worktrees"));
+
   try {
-    const repo = await inspectRepository(f.root, "main", null);
-    await writeFile(join(f.root, "app.js"), "dirty");
+    const repo = await inspectRepository(repository.root, "main", null);
+    await writeFile(join(repository.root, "app.js"), "dirty");
     const task = taskFixture({ sourceCommit: repo.head });
     const path = await prepareWorktree(repo, task, dir);
     expect(await prepareWorktree(repo, task, dir)).toBe(path);
@@ -66,17 +71,18 @@ test("isolates dirty source, retries same worktree, fingerprints untracked and i
       ),
     ).rejects.toThrow("path_outside_root");
   } finally {
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });
 test("argv spaces survive and abort terminates process group; legacy test never runs", async () => {
-  const f = await createTempRepo({
+  const repository = await createTempRepo({
       "feature.test.cjs":
         "const {test}=require('node:test'); test('feature',()=>{});",
       "legacy.test.cjs": "throw Error('legacy fails')",
     }),
     dir = await mkdtemp(join(tmpdir(), "logs"));
+
   try {
     const spec = planFixture().checks[0];
     const result = await runProcess(
@@ -85,7 +91,7 @@ test("argv spaces survive and abort terminates process group; legacy test never 
         executable: process.execPath,
         args: ["-e", "console.log(process.argv[1])", "two words"],
       },
-      f.root,
+      repository.root,
       dir,
       new AbortController().signal,
     );
@@ -99,7 +105,7 @@ test("argv spaces survive and abort terminates process group; legacy test never 
         executable: process.execPath,
         args: ["-e", "setInterval(()=>{},1000)"],
       },
-      f.root,
+      repository.root,
       dir,
       stop.signal,
     );
@@ -107,8 +113,8 @@ test("argv spaces survive and abort terminates process group; legacy test never 
     expect((await pending).exitCode).toBeNull();
     const checks = await runChecks(
       taskFixture({
-        worktree: f.root,
-        sourceCommit: await gitText(f.root, ["rev-parse", "HEAD"]),
+        worktree: repository.root,
+        sourceCommit: await gitText(repository.root, ["rev-parse", "HEAD"]),
       }),
       planFixture({
         checks: [
@@ -125,7 +131,7 @@ test("argv spaces survive and abort terminates process group; legacy test never 
     expect(checks[0].status).toBe("passed");
     expect(checks).toHaveLength(1);
   } finally {
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -133,23 +139,24 @@ test("argv spaces survive and abort terminates process group; legacy test never 
 test("each feature owns a different worktree while retries preserve its edits", async () => {
   const fixture = await createTempRepo({ "app.js": "original" });
   const dir = await mkdtemp(join(tmpdir(), "feature-worktrees-"));
+
   try {
     const repo = await inspectRepository(fixture.root, "main", null);
-    const a = taskFixture({
+    const currentFixture = taskFixture({
       id: "feature-a",
       branch: "codex/feature-a",
       sourceCommit: repo.head,
     });
-    const b = taskFixture({
+    const eachFixture = taskFixture({
       id: "feature-b",
       branch: "codex/feature-b",
       sourceCommit: repo.head,
     });
-    const first = await prepareWorktree(repo, a, dir);
-    const second = await prepareWorktree(repo, b, dir);
+    const first = await prepareWorktree(repo, currentFixture, dir);
+    const second = await prepareWorktree(repo, eachFixture, dir);
     expect(first).not.toBe(second);
     await writeFile(join(first, "app.js"), "feature A");
-    expect(await prepareWorktree(repo, a, dir)).toBe(first);
+    expect(await prepareWorktree(repo, currentFixture, dir)).toBe(first);
     expect(await readFile(join(first, "app.js"), "utf8")).toBe("feature A");
     expect(await readFile(join(second, "app.js"), "utf8")).toBe("original");
     expect(await readFile(join(fixture.root, "app.js"), "utf8")).toBe(

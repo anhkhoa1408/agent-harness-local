@@ -1,4 +1,4 @@
-export type PendingApproval = { id: string; taskId: string; taskTitle: string };
+import type { PendingApproval } from "@/presentation/dto";
 
 // Keep notification handles across workspace navigation so later polls can close them.
 const notifications = new Map<string, Notification>();
@@ -28,15 +28,18 @@ export async function pollApprovalNotifications(
       const pending = await load();
       if (signal.aborted || Notification.permission !== "granted") return;
       const active = new Set(pending.map((approval) => approval.id));
+
       for (const [id, notification] of notifications) {
         if (!active.has(id)) {
           notification.close();
           notifications.delete(id);
         }
       }
+
       const seen = new Set<string>(
         JSON.parse(localStorage.getItem(seenKey) ?? "[]"),
       );
+
       for (const approval of pending) {
         if (seen.has(approval.id) || notifications.has(approval.id)) continue;
         const notification = new Notification(
@@ -46,6 +49,7 @@ export async function pollApprovalNotifications(
             tag: `approval:${approval.id}`,
           },
         );
+
         notification.onclick = () => {
           window.focus();
           notification.close();
@@ -55,6 +59,7 @@ export async function pollApprovalNotifications(
             `/tasks/${encodeURIComponent(approval.taskId)}#approval=${encodeURIComponent(approval.id)}`,
           );
         };
+
         notification.onerror = () => {
           void navigator.locks
             .request(seenKey, () => {
@@ -70,10 +75,12 @@ export async function pollApprovalNotifications(
             })
             .catch(() => {});
         };
+
         notifications.set(approval.id, notification);
         seen.add(approval.id);
         localStorage.setItem(seenKey, JSON.stringify([...seen]));
       }
+
       localStorage.setItem(
         seenKey,
         JSON.stringify([...seen].filter((id) => active.has(id))),

@@ -1,9 +1,11 @@
+import { profileKey } from "../../../domain/utils/record-key";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
 
 export function createPlanHandler(context: StageHandlerContext): StageHandler {
   const { store, planOf, stageTask, planService, executor } = context;
+
   return async (task, signal) => {
     const output = await executor.executeAgentStage(
       task,
@@ -15,10 +17,10 @@ export function createPlanHandler(context: StageHandlerContext): StageHandler {
         previousPlan: task.planVersion ? planOf(task) : null,
         feedback: planService
           .planComments(task.id)
-          .filter((c) => c.version === task.planVersion),
+          .filter((planComment) => planComment.version === task.planVersion),
         analysis: store.analyses.get(task.id),
         profile: store.profiles.get(
-          `${task.repositoryId}:${task.sourceCommit}`,
+          profileKey(task.repositoryId, task.sourceCommit),
         ),
         storyInstruction: task.splitIntoStories
           ? "Return nonempty stories partitioning all criteria and steps exactly once. Each story needs id, title, outcome, points (1,2,3,5,8), dependsOn, criterionIds, stepIds. Stories should be small independently testable deliveries. Dependencies must be acyclic and include cross-story step dependencies. Never estimate quota or choose stories for the user."
@@ -30,6 +32,7 @@ export function createPlanHandler(context: StageHandlerContext): StageHandler {
     );
     const plan = context.validation.planOutput(output);
     const saved = planService.savePlan(task.id, plan);
+
     return {
       stage: saved.stage,
       status: saved.status,

@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { ScreenshotLinks } from "./ui-verification";
 import { TaskPlan } from "./task-plan";
-import type { TaskDetailData, TaskCommand } from "./types";
+import type { TaskCommand } from "./types";
+import type { TaskDetail } from "@/presentation/dto";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
+
 export function TaskEvidence({
   detail,
   busy,
   command,
 }: {
-  detail: TaskDetailData;
+  detail: TaskDetail;
   busy: boolean;
   command: TaskCommand;
 }) {
   const [tab, setTab] = useState("plan");
   const { task, plan, checks, review, delivery, acceptance, runtime } = detail;
+
   return (
     <Card className="min-w-0">
       <CardContent className="space-y-6">

@@ -12,6 +12,7 @@ export class ArtifactService {
     const record = this.data.artifacts.get(id);
     if (!record) throw new Error(ApplicationErrorCode.ARTIFACT_NOT_FOUND);
     const screenshot = record.type === "screenshot";
+
     return { body: await this.files.read(record.path, screenshot), screenshot };
   }
 }

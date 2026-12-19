@@ -1,4 +1,5 @@
 import { TaskDetailPage } from "@/components/pages/task-detail-page";
+
 export default async function TaskPage({
   params,
 }: {

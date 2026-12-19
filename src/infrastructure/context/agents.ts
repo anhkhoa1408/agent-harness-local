@@ -8,10 +8,12 @@ import sources from "../../../agents/sources.json";
 import { contextFile, type ContextFile } from "./rules";
 
 type ProfileId = keyof typeof sources;
+
 export function selectSpecialist(
   docs: { path: string; content: string }[],
 ): ProfileId | null {
   const candidates = new Set<ProfileId>();
+
   for (const doc of docs) {
     if (doc.path.endsWith("package.json")) {
       try {
@@ -24,6 +26,7 @@ export function selectSpecialist(
         /* An unreadable manifest is not stack evidence. */
       }
     }
+
     if (/\.(py)$|(^|\/)(pyproject.toml|requirements.txt)$/.test(doc.path))
       candidates.add("voltagent/python-pro");
     if (
@@ -32,16 +35,20 @@ export function selectSpecialist(
     )
       candidates.add("voltagent/spring-boot-engineer");
   }
+
   // Mixed repositories retain a general implementer instead of guessing the feature's stack.
   return candidates.size === 1 ? [...candidates][0] : null;
 }
+
 async function stackDocuments(root: string) {
   const docs: { path: string; content: string }[] = [];
+
   async function walk(dir: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       if ([".git", "node_modules", ".harness", ".next"].includes(entry.name))
         continue;
       const path = join(dir, entry.name);
+
       if (entry.isDirectory()) await walk(path);
       else if (
         entry.isFile() &&
@@ -59,9 +66,12 @@ async function stackDocuments(root: string) {
       }
     }
   }
+
   await walk(root);
+
   return docs;
 }
+
 export async function loadProfile(
   id: ProfileId,
   packageRoot = process.cwd(),
@@ -71,11 +81,13 @@ export async function loadProfile(
     `agent:${id}`,
     resolve(packageRoot, "agents/profiles", id.replace("/", "-") + ".md"),
   );
+
   return {
     ...file,
     path: `${file.path}; adapted from ${source.url}; upstream SHA256 ${source.sha256}`,
   };
 }
+
 export async function agentProfiles(
   stage: Stage,
   root: string,
@@ -84,16 +96,19 @@ export async function agentProfiles(
   let ids: ProfileId[] = [];
   if (stage === "analyze") ids = ["voltagent/business-analyst"];
   if (stage === "plan") ids = ["ecc/planner"];
+
   if (stage === "implement") {
     const specialist = selectSpecialist(await stackDocuments(root));
     ids = [...(specialist ? [specialist] : []), "ecc/tdd-guide"];
   }
+
   if (stage === "review") ids = ["ecc/code-reviewer"];
   if (stage === "repair")
     ids = ["voltagent/debugger", "ecc/build-error-resolver", "ecc/tdd-guide"];
   const files = await Promise.all(
     ids.map((id) => loadProfile(id, packageRoot)),
   );
+
   if (stage === "discover" || (stage === "implement" && ids.length === 1)) {
     const content =
       stage === "discover"
@@ -106,5 +121,6 @@ export async function agentProfiles(
       sha256: contentHash(content),
     });
   }
+
   return files;
 }

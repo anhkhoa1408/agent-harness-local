@@ -1,6 +1,7 @@
 import { ExecutionMode as ExecutionModeValue } from "./constants/execution-mode";
 import { PipelineStage } from "./constants/pipeline-stage";
 import { TaskStatus } from "./constants/task-status";
+import type { StoryMode } from "./constants/story-mode";
 export const stages = PipelineStage.ALL;
 
 export const aiStages = PipelineStage.AI;
@@ -124,7 +125,7 @@ export type Story = {
 export type StorySelection = {
   planVersion: number;
   storyIds: string[];
-  mode: "separate_pr" | "shared_pr";
+  mode: (typeof StoryMode.ALL)[number];
   continueAutomatically: boolean;
 };
 

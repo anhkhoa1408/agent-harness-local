@@ -5,12 +5,15 @@ import { z } from "zod";
 
 import { json } from "../http-response";
 import type { HttpRouteContext, HttpResourceRoute } from "../route-context";
+
 export function createRepositoriesRoute(
   context: HttpRouteContext,
 ): HttpResourceRoute {
   const { repositoryService, system } = context;
+
   return async (request, url, parts, body) => {
     const method = request.method;
+
     if (
       parts[0] === "repositories" &&
       parts[1] &&
@@ -19,6 +22,7 @@ export function createRepositoriesRoute(
     ) {
       try {
         const deletedTasks = repositoryService.remove(parts[1]);
+
         return json({ deletedTasks });
       } catch (error) {
         if (
@@ -37,6 +41,7 @@ export function createRepositoriesRoute(
         throw error;
       }
     }
+
     if (
       parts[0] === "repositories" &&
       parts[1] === "pick-folder" &&
@@ -51,14 +56,17 @@ export function createRepositoriesRoute(
           return json({ error: code }, HttpStatus.CONFLICT);
         if (code === ApplicationErrorCode.FOLDER_PICKER_UNSUPPORTED)
           return json({ error: code }, 501);
+
         return json(
           { error: ApplicationErrorCode.FOLDER_PICKER_FAILED },
           HttpStatus.SERVICE_UNAVAILABLE,
         );
       }
     }
+
     if (parts[0] === "repositories" && !parts[1]) {
       if (method === "GET") return json(repositoryService.list());
+
       if (method === "POST") {
         const input = z
           .object({
@@ -67,6 +75,7 @@ export function createRepositoriesRoute(
             remote: z.string().nullable(),
           })
           .parse(await body());
+
         return json(
           await repositoryService.registerRepository(input),
           HttpStatus.CREATED,

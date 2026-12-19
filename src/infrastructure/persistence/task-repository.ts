@@ -9,12 +9,8 @@ import {
 } from "../../domain/task-policy";
 import { randomUUID } from "node:crypto";
 import { transaction } from "./database";
-import {
-  NewTaskSchema,
-  TaskSchema,
-  type NewTask,
-  type Task,
-} from "../validation/contracts";
+import { NewTaskSchema, TaskSchema } from "../validation/contracts";
+import type { NewTask, Task } from "../../domain/contracts";
 import type { DatabaseSync } from "node:sqlite";
 import { json, type RecordBodyRow as Row } from "./serialization";
 
@@ -26,8 +22,10 @@ export function createTaskRepository(
     const row = db.prepare("SELECT body FROM tasks WHERE id=?").get(id) as
       Row | undefined;
     if (!row) throw new Error(PersistenceErrorCode.TASK_NOT_FOUND);
+
     return TaskSchema.parse(JSON.parse(row.body));
   }
+
   return {
     createTask(raw: NewTask): Task {
       const input = NewTaskSchema.parse(raw);
@@ -38,13 +36,16 @@ export function createTaskRepository(
         db.prepare("INSERT INTO tasks VALUES(?,?,?)").run(id, 0, json(task));
         appendEvent(id, EventType.TASK_CREATED, {});
       });
+
       return task;
     },
     getTask,
     listTasks(): Task[] {
       return (
         db.prepare("SELECT body FROM tasks ORDER BY rowid DESC").all() as Row[]
-      ).map((r) => TaskSchema.parse(JSON.parse(r.body)));
+      ).map((recordBodyRow) =>
+        TaskSchema.parse(JSON.parse(recordBodyRow.body)),
+      );
     },
     updateTask(
       id: string,
@@ -71,6 +72,7 @@ export function createTaskRepository(
         if (result.changes !== 1)
           throw new Error(ApplicationErrorCode.REVISION_CONFLICT);
         appendEvent(id, event.type, event.data);
+
         return updated;
       });
     },

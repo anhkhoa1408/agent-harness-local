@@ -1,12 +1,15 @@
+import { profileKey } from "../../../domain/utils/record-key";
 import { PipelineStage } from "../../../domain/constants/pipeline-stage";
 import { ApplicationErrorCode } from "../../constants/index";
 import type { StageHandlerContext } from "../context";
 import type { StageHandler } from "../../pipeline-contracts";
 import { queuedStageResult } from "../stage-result";
+
 export function createDiscoverHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, repository, executor } = context;
+
   return async (task, signal) => {
     const repo = repository(task);
     const docs = await context.repositoryIO.sourceDocuments(repo);
@@ -20,10 +23,16 @@ export function createDiscoverHandler(
     if (
       profile.repositoryId !== repo.id ||
       profile.sourceCommit !== repo.head ||
-      profile.evidence.some((e) => !docs.some((d) => d.path === e.path))
+      profile.evidence.some(
+        (error) => !docs.some((doc) => doc.path === error.path),
+      )
     )
       throw new Error(ApplicationErrorCode.INVALID_PROFILE_EVIDENCE);
-    store.profiles.put(`${task.repositoryId}:${task.sourceCommit}`, profile);
+    store.profiles.put(
+      profileKey(task.repositoryId, task.sourceCommit),
+      profile,
+    );
+
     return queuedStageResult(PipelineStage.ANALYZE, profile);
   };
 }

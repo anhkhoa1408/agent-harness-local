@@ -2,14 +2,18 @@ import { ApplicationErrorCode } from "../../../application/constants/index";
 import { HttpStatus } from "../constants/http-status";
 import { json } from "../http-response";
 import type { HttpRouteContext, HttpResourceRoute } from "../route-context";
+
 export function createArtifactsRoute(
   context: HttpRouteContext,
 ): HttpResourceRoute {
   const { artifactService } = context;
+
   return async (request, url, parts) => {
     const method = request.method;
+
     if (parts[0] === "artifacts" && method === "GET") {
       let file;
+
       try {
         file = await artifactService.read(parts[1]);
       } catch (error) {
@@ -31,7 +35,9 @@ export function createArtifactsRoute(
           );
         throw error;
       }
+
       const screenshot = file.screenshot;
+
       return new Response(file.body, {
         headers: {
           "content-type": screenshot

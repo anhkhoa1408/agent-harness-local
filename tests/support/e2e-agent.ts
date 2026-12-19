@@ -4,9 +4,11 @@ import { randomUUID } from "node:crypto";
 import type { AgentClient } from "../../src/infrastructure/codex/client";
 import { type Plan } from "../../src/domain/contracts";
 import { planFixture } from "./task-fixture";
+
 export function createFixtureAgent(): AgentClient {
   const interruptedStories = new Set<string>();
   const repairAttempts = new Map<string, number>();
+
   return {
     listModels: async () => [
       { id: "fixture-strong", efforts: ["high"], isDefault: false },
@@ -33,6 +35,7 @@ export function createFixtureAgent(): AgentClient {
       onEvent({ type: "child", data: { ...child, parentThreadId: threadId } });
       onEvent({ type: "started", data: { threadId, turnId: "one" } });
       let result: unknown;
+
       if (stage === "discover") {
         result = {
           repositoryId: /repositoryId=([^;]+)/.exec(input.prompt)![1],
@@ -92,6 +95,7 @@ export function createFixtureAgent(): AgentClient {
               },
             ],
           });
+
           if (task.splitIntoStories) {
             const plan = result as Plan;
             plan.criteria.push({
@@ -143,6 +147,7 @@ export function createFixtureAgent(): AgentClient {
             interruptedStories.add(task.id);
             throw new Error("quota_exceeded");
           }
+
           if (task.requirement.includes("quota") && stage === "implement")
             throw new Error("quota_exceeded");
           if (
@@ -185,18 +190,19 @@ export function createFixtureAgent(): AgentClient {
                 ? 1
                 : 2;
           if (
-            context.plan.steps.some((s: Plan["steps"][number]) =>
-              s.files.includes("second.cjs"),
+            context.plan.steps.some((step: Plan["steps"][number]) =>
+              step.files.includes("second.cjs"),
             )
           )
             await writeFile(
               join(input.cwd, "second.cjs"),
               "module.exports=3\n",
             );
+
           if (
             context.plan.steps.some(
-              (s: Plan["steps"][number]) =>
-                s.files.includes("app.cjs") || s.files.includes("app.py"),
+              (step: Plan["steps"][number]) =>
+                step.files.includes("app.cjs") || step.files.includes("app.py"),
             )
           ) {
             await writeFile(
@@ -209,6 +215,7 @@ export function createFixtureAgent(): AgentClient {
                 : `module.exports=${value}\n`,
             );
           }
+
           result = {
             summary: "Fixture feature",
             needsReplan: false,
@@ -221,8 +228,8 @@ export function createFixtureAgent(): AgentClient {
             fingerprint: context.fingerprint,
             findings: [],
             criteria: context.plan.criteria.map(
-              (c: Plan["criteria"][number]) => ({
-                id: c.id,
+              (criterion: Plan["criteria"][number]) => ({
+                id: criterion.id,
                 passed: true,
                 evidence: "feature checks passed with real runner",
               }),
@@ -230,6 +237,7 @@ export function createFixtureAgent(): AgentClient {
             verdict: "pass",
           };
       }
+
       return { threadId, turnId: "one", result, usage: null, child };
     },
   };

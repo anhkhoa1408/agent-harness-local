@@ -10,6 +10,7 @@ export function dependencyViolations(
   const nodeModules = new Set(
     builtinModules.flatMap((name) => {
       const bare = name.replace(/^node:/, "");
+
       return [bare, `node:${bare}`];
     }),
   );
@@ -37,10 +38,12 @@ export function dependencyViolations(
     resolveJsonModule: true,
     paths: { "@/*": ["./*"] },
   };
+
   for (const [file, text] of Object.entries(sources)) {
     const owner = relative(root, file).split("/")[0];
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const dependencies = new Set<string>();
+
     function visit(node: ts.Node) {
       if (
         (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
@@ -65,8 +68,10 @@ export function dependencyViolations(
         dependencies.add(node.arguments[0].text);
       ts.forEachChild(node, visit);
     }
+
     visit(ast);
     const targets: string[] = [];
+
     for (const specifier of dependencies) {
       const target = ts.resolveModuleName(specifier, file, options, host)
         .resolvedModule?.resolvedFileName;
@@ -107,23 +112,30 @@ export function dependencyViolations(
       if (!target && (specifier.startsWith(".") || specifier.startsWith("@/")))
         violations.push(`${relative(root, file)} -> unresolved ${specifier}`);
     }
+
     edges.set(file, targets);
   }
+
   const visiting: string[] = [],
     visited = new Set<string>();
+
   function walk(file: string) {
     if (visiting.includes(file)) {
       violations.push(
         `cycle: ${[...visiting.slice(visiting.indexOf(file)), file].map((path) => relative(root, path)).join(" -> ")}`,
       );
+
       return;
     }
+
     if (visited.has(file)) return;
     visiting.push(file);
     for (const target of edges.get(file) ?? []) walk(target);
     visiting.pop();
     visited.add(file);
   }
+
   for (const file of edges.keys()) walk(file);
+
   return violations;
 }

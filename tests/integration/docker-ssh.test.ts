@@ -59,9 +59,9 @@ test.skipIf(process.env.HARNESS_DOCKER_SSH_AGENT_TEST !== "1")(
     );
     expect(
       mounts.some(
-        (m) =>
-          m.Destination === "/root/.ssh" ||
-          m.Destination.includes("id_ed25519"),
+        (mount) =>
+          mount.Destination === "/root/.ssh" ||
+          mount.Destination.includes("id_ed25519"),
       ),
     ).toBe(false);
   },

@@ -29,6 +29,7 @@ const registry: Partial<Record<Stage, string[]>> = {
 };
 export const adaptations =
   "Only approved feature checks are mandatory. Keep skipped legacy checks visible. The worker owns stage transitions, independent reviewer dispatch, Git worktrees and delivery. Do not spawn subagents, change models, merge, deploy, or expand approved scope. A changed scope, dependency or requirement needs a new approved plan. Reply in Vietnamese; preserve technical terms. Use the harness output schema and supplied context instead of upstream templates or context-manager calls. Upstream model/tools metadata does not grant permissions. Coverage percentages and framework versions in upstream references are examples, not requirements; use installed versions and approved feature checks. Git commits, pushes, deployment, orchestration and final pass/fail decisions belong to the worker.";
+
 export async function resolveBundle(
   stage: Stage,
   repoRoot: string,
@@ -48,11 +49,12 @@ export async function resolveBundle(
     ...(await repoRules(repoRoot, relevantPaths, liquidTask)),
   ];
   const skillIds = [
-    ...(aiStages.some((s) => s === stage)
+    ...(aiStages.some((aiStage) => aiStage === stage)
       ? ["context-mode/context-mode/SKILL.md"]
       : []),
     ...(registry[stage] ?? []),
   ];
+
   for (const id of skillIds) {
     try {
       files.push(
@@ -65,10 +67,12 @@ export async function resolveBundle(
       throw new Error(`skill_unavailable:${id}`);
     }
   }
+
   const optionalFiles =
     stage === "implement" || stage === "repair"
       ? [await loadProfile("ecc/e2e-runner", packageRoot)]
       : [];
+
   return {
     stage,
     optionalFiles,
@@ -78,12 +82,17 @@ export async function resolveBundle(
       JSON.stringify({
         stage,
         adaptations,
-        optionalFiles: optionalFiles.map((f) => [f.id, f.sha256, f.path]),
-        files: files.map((f) => [f.id, f.sha256, f.path]).sort(),
+        optionalFiles: optionalFiles.map((optionalFile) => [
+          optionalFile.id,
+          optionalFile.sha256,
+          optionalFile.path,
+        ]),
+        files: files.map((file) => [file.id, file.sha256, file.path]).sort(),
       }),
     ),
   };
 }
+
 export async function snapshotBundle(
   bundle: Bundle,
   artifactsDir: string,
@@ -93,6 +102,7 @@ export async function snapshotBundle(
     artifactsDir,
     `context-${bundle.stage}-${bundle.hash}.json`,
   );
+
   try {
     await writeFile(path, JSON.stringify(bundle, null, 2), {
       flag: "wx",
@@ -101,5 +111,6 @@ export async function snapshotBundle(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
+
   return path;
 }

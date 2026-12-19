@@ -1,16 +1,17 @@
 "use client";
 import { useState } from "react";
-import { statuses } from "../../../domain/contracts";
-import { type Repository } from "../../../domain/contracts";
+import { statuses } from "@/domain/contracts";
+import type { Repository } from "@/presentation/dto";
 import { SelectField } from "@/components/molecules/select-field";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import type { TaskWithProgress } from "@/domain/pipeline-progress";
+import type { TaskWithProgress } from "@/presentation/dto";
 import { Pipeline } from "@/components/organisms/pipeline";
-import { stageLabel, statusLabel } from "@/lib/api";
+import { stageLabel, statusLabel } from "@/lib/labels";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/molecules/status-badge";
 import { EmptyState } from "@/components/molecules/empty-state";
+
 export function TaskList({
   tasks,
   repos,
@@ -30,6 +31,7 @@ export function TaskList({
       (filterStatus === "all" || task.status === filterStatus),
   );
   const visibleTasks = filteredTasks.slice(0, Number(activityLimit));
+
   return (
     <section
       aria-labelledby="recent-activity-heading"

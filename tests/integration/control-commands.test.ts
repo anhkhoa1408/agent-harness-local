@@ -6,7 +6,7 @@ import { openStore } from "../../src/infrastructure/persistence/store";
 import { createRepositories } from "../../src/infrastructure/persistence/repositories";
 import { systemRuntime } from "../../src/infrastructure/runtime/system";
 import { validation } from "../../src/infrastructure/validation/gateway";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { PlanService, StoryService } from "../support/services";
 import { taskFixture } from "../support/task-fixture";
@@ -33,6 +33,7 @@ function fixture(patch: Partial<Task> = {}) {
   const plans = new PlanService(store, stories);
   const data = createRepositories(store);
   let sequence = 0;
+
   function execute(
     kind: ControlCommand["kind"],
     payload: unknown = {},
@@ -66,6 +67,7 @@ function fixture(patch: Partial<Task> = {}) {
       outcome: string;
     };
     expect(row.state).toBe("done");
+
     return {
       command,
       outcome: JSON.parse(row.outcome),
@@ -74,6 +76,7 @@ function fixture(patch: Partial<Task> = {}) {
         .map(({ type, data }) => ({ type, data })),
     };
   }
+
   return { store, task, stories, plans, execute };
 }
 
@@ -132,7 +135,9 @@ test.each(["pause", "cancel"] as const)(
     active.abort.signal.addEventListener("abort", () => {
       duringAbort = {
         child: store.nextCommand(),
-        running: store.runningCommands().map((c) => c.id),
+        running: store
+          .runningCommands()
+          .map((runningCommand) => runningCommand.id),
         stop: active.stop,
       };
     });
@@ -276,7 +281,9 @@ test("approval rejects an invalid story selection without persisting partial app
   expect(store.getTask(task.id)).toEqual(task);
   expect(stories.getExecution(task.id)).toBeNull();
   expect(store.listRecords("story-run")).toEqual([]);
-  expect(result.events.map((e) => e.type)).toEqual(["command.rejected"]);
+  expect(result.events.map((currentEvent) => currentEvent.type)).toEqual([
+    "command.rejected",
+  ]);
 });
 
 test("approval persists ordered story runs together with the approval event", () => {
@@ -290,10 +297,9 @@ test("approval persists ordered story runs together with the approval event", ()
     status: "queued",
     approvedPlanVersion: 1,
   });
-  expect(stories.listStoryRuns(task.id).map((r) => r.storyId)).toEqual([
-    "A",
-    "B",
-  ]);
+  expect(
+    stories.listStoryRuns(task.id).map((storyRun) => storyRun.storyId),
+  ).toEqual(["A", "B"]);
   expect(stories.getExecution(task.id)?.activeStoryId).toBe("A");
   expect(result.events).toEqual([
     { type: "plan.approved", data: { version: 1, selection: chosen } },
@@ -313,7 +319,9 @@ test("approval rolls back nested story writes when the task update fails", () =>
   expect(store.getTask(task.id)).toEqual(task);
   expect(stories.getExecution(task.id)).toBeNull();
   expect(store.listRecords("story-run")).toEqual([]);
-  expect(result.events.map((e) => e.type)).toEqual(["command.rejected"]);
+  expect(result.events.map((currentEvent) => currentEvent.type)).toEqual([
+    "command.rejected",
+  ]);
 });
 
 test("comment prevents approval until revision and preserves worktree and repair count", () => {

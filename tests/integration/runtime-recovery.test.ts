@@ -8,6 +8,7 @@ test.each(["running", "blocked"] as const)(
   "restart retires stale attempts for a %s task without discarding agent evidence",
   (status) => {
     const store = openStore(":memory:");
+
     try {
       const task = store.createTask(taskFixture());
       store.updateTask(
@@ -35,7 +36,7 @@ test.each(["running", "blocked"] as const)(
       restoreInterruptedTasks(createRepositories(store), "same-boot");
       expect(
         (store.listRecords("attempt") as { status: string }[]).filter(
-          (a) => a.status === "running",
+          (record) => record.status === "running",
         ),
       ).toEqual([]);
       expect(store.getRecord("attempt", "old")).toMatchObject({
@@ -47,6 +48,7 @@ test.each(["running", "blocked"] as const)(
         status: "completed",
         output: { summary: "done" },
       });
+
       if (status === "running") {
         expect(store.getTask(task.id).reason).toBe("runtime_state_unknown");
         expect(store.getRecord("exclusion", task.id)).toMatchObject({

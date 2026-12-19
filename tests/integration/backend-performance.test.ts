@@ -33,6 +33,7 @@ function attempt(
 
 function dashboard(store: ReturnType<typeof openStore>) {
   const services = createServices(store);
+
   return {
     data: services.store,
     service: new DashboardService(
@@ -48,11 +49,13 @@ function dashboard(store: ReturnType<typeof openStore>) {
 
 test("dashboard reads attempts in linear passes while preserving task and attempt order", () => {
   const raw = openStore(":memory:");
+
   try {
     const { data, service } = dashboard(raw);
     const tasks = Array.from({ length: 12 }, () =>
       raw.createTask(taskFixture()),
     );
+
     for (let round = 0; round < 2; round++) {
       for (const task of tasks)
         data.attempts.put(
@@ -60,6 +63,7 @@ test("dashboard reads attempts in linear passes while preserving task and attemp
           attempt(task.id, `${task.id}:${round}`),
         );
     }
+
     const storedAttempts = data.attempts.list();
     let taskIdReads = 0;
     vi.spyOn(data.attempts, "list").mockImplementation(() =>
@@ -67,6 +71,7 @@ test("dashboard reads attempts in linear passes while preserving task and attemp
         ...item,
         get taskId() {
           taskIdReads++;
+
           return item.taskId;
         },
       })),
@@ -90,6 +95,7 @@ test("dashboard reads attempts in linear passes while preserving task and attemp
 
 test("dashboard keeps interleaved repair/replan history isolated and includes tasks without attempts", () => {
   const raw = openStore(":memory:");
+
   try {
     const { data, service } = dashboard(raw);
     const first = raw.createTask(taskFixture());
@@ -152,6 +158,7 @@ test("dashboard keeps interleaved repair/replan history isolated and includes ta
 
 test("record CRUD prepares four statements once and retains upsert insertion order", () => {
   const raw = openStore(":memory:");
+
   try {
     const prepare = vi.spyOn(raw.db, "prepare");
     const records = createRecordRepository(raw.db);
@@ -175,6 +182,7 @@ test("record CRUD prepares four statements once and retains upsert insertion ord
 test("prepared record statements remain connection-local and usable after rollback", () => {
   const first = openStore(":memory:");
   const second = openStore(":memory:");
+
   try {
     first.putRecord("plan", "same", { version: 1 });
     second.putRecord("plan", "same", { version: 2 });

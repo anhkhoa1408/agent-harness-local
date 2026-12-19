@@ -39,6 +39,7 @@ beforeEach(() => {
           work ?? (_options as (lock: object | null) => Promise<void> | void);
         if (locked) return callback(null);
         locked = true;
+
         try {
           return await callback({});
         } finally {
@@ -121,6 +122,7 @@ test("does not publish a response arriving after the component stopped", async (
   const controller = new AbortController();
   await pollApprovalNotifications(async () => {
     controller.abort();
+
     return [approval];
   }, controller.signal);
   expect(notices).toHaveLength(0);

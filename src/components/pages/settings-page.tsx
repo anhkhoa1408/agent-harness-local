@@ -9,6 +9,7 @@ import { SelectField } from "@/components/molecules/select-field";
 import { FeedbackMessage } from "@/components/molecules/feedback-message";
 import { api } from "@/lib/api";
 import { StageModelRow } from "@/components/organisms/settings/stage-model-row";
+
 export function SettingsPage() {
   const [catalog, setCatalog] = useState<ModelInfo[]>([]),
     [models, setModels] = useState<Partial<ModelMap>>({}),
@@ -36,10 +37,12 @@ export function SettingsPage() {
       ...old,
       [stage]: { model, effort: stageEffort(stage) },
     }));
+
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+
     try {
       await api("settings", "PUT", {
         models,
@@ -54,6 +57,7 @@ export function SettingsPage() {
       setBusy(false);
     }
   }
+
   return (
     <>
       <div>

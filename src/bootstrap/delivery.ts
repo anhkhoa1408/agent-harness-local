@@ -12,6 +12,7 @@ export {
   githubCli,
   githubRepository,
 } from "../infrastructure/delivery/github-cli";
+
 export function createDelivery(
   store: Store,
   data: string,
@@ -24,6 +25,7 @@ export function createDelivery(
     options,
   );
 }
+
 export function createStoryCheckpoint(
   store: Store,
   data: string,

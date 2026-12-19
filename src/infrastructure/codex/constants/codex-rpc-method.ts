@@ -1,5 +1,9 @@
 export class CodexRpcMethod {
   private constructor() {}
+  static readonly INITIALIZE = "initialize" as const;
+  static readonly INITIALIZED = "initialized" as const;
+  static readonly RAW_RESPONSE_ITEM_COMPLETED =
+    "rawResponseItem/completed" as const;
   static readonly ITEM_AGENT_MESSAGE_DELTA = "item/agentMessage/delta" as const;
   static readonly ITEM_COMPLETED = "item/completed" as const;
   static readonly ITEM_STARTED = "item/started" as const;

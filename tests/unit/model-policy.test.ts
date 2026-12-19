@@ -12,7 +12,7 @@ const catalog = [
 test("code policy uses high planning and medium elsewhere, retaining model choices", () => {
   const defaults = defaultModels();
   expect(defaults.plan).toEqual({ model: "gpt-6-astra", effort: "high" });
-  for (const stage of aiStages.filter((s) => s !== "plan"))
+  for (const stage of aiStages.filter((aiStage) => aiStage !== "plan"))
     expect(defaults[stage]).toEqual({ model: "gpt-6-luna", effort: "medium" });
   const choices = { ...defaults, plan: { model: "strong", effort: "low" } };
   expect(applyEffortPolicy(choices).plan).toEqual({

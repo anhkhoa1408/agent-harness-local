@@ -9,6 +9,7 @@ import { bootstrapSession } from "../../src/bootstrap/session";
 test("screenshot artifact serves PNG bytes through authenticated local endpoint", async () => {
   const dir = await mkdtemp(join(tmpdir(), "screenshot-http-")),
     store = openStore(":memory:");
+
   try {
     const folder = join(dir, "artifacts");
     await mkdir(folder);

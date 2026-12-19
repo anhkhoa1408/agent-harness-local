@@ -5,6 +5,7 @@ import type { Task, Plan } from "../domain/contracts";
 export { evaluateCheck } from "../domain/check-evidence";
 export { parseEvidence } from "../infrastructure/execution/check-evidence";
 export type { CheckResult } from "../domain/evidence";
+
 export function runChecks(
   task: Task,
   plan: Plan,

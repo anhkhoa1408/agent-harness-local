@@ -1,3 +1,4 @@
+import { profileKey } from "../../domain/utils/record-key";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
 import { PipelineStage } from "../../domain/constants/pipeline-stage";
 import { TaskStatus } from "../../domain/constants/task-status";
@@ -11,10 +12,12 @@ import { canImplement } from "../../domain/transitions";
 import type { StageHandlerContext } from "./context";
 import type { StageHandler } from "../pipeline-contracts";
 import { queuedStageResult } from "./stage-result";
+
 export function createMutationHandler(
   context: StageHandlerContext,
 ): StageHandler {
   const { store, planOf, stageTask, executor } = context;
+
   return async (task: Task, signal: AbortSignal) => {
     const plan = planOf(task);
     if (!canImplement(task, plan) || !task.worktree)
@@ -27,7 +30,7 @@ export function createMutationHandler(
         task: stageTask(task),
         plan,
         profile: store.profiles.get(
-          `${task.repositoryId}:${task.sourceCommit}`,
+          profileKey(task.repositoryId, task.sourceCommit),
         ),
         ...(task.stage === PipelineStage.REPAIR
           ? {
@@ -42,6 +45,7 @@ export function createMutationHandler(
       },
       signal,
     );
+
     if (result.needsReplan) {
       const current = store.tasks.get(task.id);
       store.tasks.update(
@@ -56,8 +60,10 @@ export function createMutationHandler(
         },
         { type: EventType.PLAN_INVALIDATED, data: result },
       );
+
       return queuedStageResult(PipelineStage.PLAN, result);
     }
+
     const changed = [
       ...(
         await context.deliveryIO.git.changedFiles(
@@ -69,18 +75,21 @@ export function createMutationHandler(
         "\n",
       ),
     ].filter(Boolean);
-    const allowed = plan.steps.flatMap((s) => s.files);
+    const allowed = plan.steps.flatMap((step) => step.files);
     const reports = evidenceExclusions(plan);
     if (
       changed.some(
         (path) =>
           !reports.includes(path) &&
           !allowed.some(
-            (p) => path === p || (p.endsWith("/") && path.startsWith(p)),
+            (currentPath) =>
+              path === currentPath ||
+              (currentPath.endsWith("/") && path.startsWith(currentPath)),
           ),
       )
     )
       throw new Error(ApplicationErrorCode.SCOPE_CHANGED_REQUIRES_PLAN);
+
     return queuedStageResult(PipelineStage.VERIFY, result);
   };
 }

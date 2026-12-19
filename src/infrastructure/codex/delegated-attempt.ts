@@ -124,6 +124,7 @@ export class DelegatedStageAttempt {
         turnId: turn.id,
         status: turn.status,
       });
+
     return read.thread;
   };
   private interruptAgentTreeAndConfirmStopped = async (reason: string) => {
@@ -134,11 +135,13 @@ export class DelegatedStageAttempt {
       () => this.rejectAttempt(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN),
       this.timeoutMs,
     );
+
     try {
       // A pending start may create a writer after a read reported no active turn.
       await this.startSettled;
       if (this.startFailure && !(this.startFailure instanceof RpcRemoteError))
         throw new Error(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
+
       // Reconcile after stopping the parent so a spawn in flight cannot escape cancellation.
       for (let sweep = 0; sweep < CodexLimits.AGENT_TREE_STOP_SWEEPS; sweep++) {
         for (const t of await listDescendantThreads(
@@ -148,6 +151,7 @@ export class DelegatedStageAttempt {
           if (!this.parent.previous.has(t.id)) {
             if (!this.liveThreads.has(t.id)) this.liveThreads.set(t.id, {});
           }
+
         await Promise.all(
           [...this.liveThreads.keys()].map(async (id) => {
             await this.readThreadState(id);
@@ -190,6 +194,7 @@ export class DelegatedStageAttempt {
           }),
         );
       }
+
       this.rejectAttempt(reason);
     } catch {
       this.rejectAttempt(ApplicationErrorCode.RUNTIME_STATE_UNKNOWN);
@@ -198,7 +203,7 @@ export class DelegatedStageAttempt {
     }
   };
   private onAbort = () => {
-    void this.interruptAgentTreeAndConfirmStopped("interrupted");
+    void this.interruptAgentTreeAndConfirmStopped(CodexErrorCode.INTERRUPTED);
   };
   private stopForContractViolation = (reason: string) => {
     void this.interruptAgentTreeAndConfirmStopped(reason);
@@ -206,8 +211,10 @@ export class DelegatedStageAttempt {
   private readVerifiedChildResult = async () => {
     if (this.checking) {
       this.verificationRequested = true;
+
       return;
     }
+
     if (
       this.stopping ||
       this.finished ||
@@ -216,6 +223,7 @@ export class DelegatedStageAttempt {
       return;
     this.checking = true;
     this.verificationRequested = false;
+
     try {
       if (!this.nativeChildId)
         throw new Error(ApplicationErrorCode.SUBAGENT_EVIDENCE_MISSING);
@@ -230,13 +238,17 @@ export class DelegatedStageAttempt {
         throw new Error(CodexErrorCode.SUBAGENT_IDENTITY_OR_SETTINGS_MISMATCH);
       const child = await this.readThreadState(this.nativeChildId);
       const turn = child.turns.at(-1);
+
       if (turn?.status === "inProgress") {
         this.deadlineTimer ??= setTimeout(
-          () => this.stopForContractViolation("subagent_incomplete"),
+          () =>
+            this.stopForContractViolation(CodexErrorCode.SUBAGENT_INCOMPLETE),
           this.timeoutMs,
         );
+
         return;
       }
+
       if (turn?.status !== "completed")
         throw new Error(CodexErrorCode.SUBAGENT_FAILED);
       const texts = turn.items.filter(
@@ -265,10 +277,13 @@ export class DelegatedStageAttempt {
         )
       )
         throw new Error(CodexErrorCode.SUBAGENT_LIMIT_EXCEEDED);
+
       if (this.stopping || this.finished || this.signal.aborted) {
         this.onAbort();
+
         return;
       }
+
       const run: AgentRun = {
         threadId: this.parent.threadId,
         turnId: this.liveThreads.get(this.parent.threadId)!.turnId!,
@@ -313,6 +328,7 @@ export class DelegatedStageAttempt {
   private handleRuntimeMessage = (m: RpcMessage) => {
     const p = m.params ?? {};
     const item = p.item;
+
     if (
       this.parent.previous.has(p.threadId) &&
       m.method === CodexRpcMethod.TURN_STARTED
@@ -321,10 +337,13 @@ export class DelegatedStageAttempt {
         turnId: p.turn.id,
         status: "inProgress",
       });
-      this.stopForContractViolation("subagent_reuse_violation");
+      this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
+
       return;
     }
+
     if (!this.liveThreads.has(p.threadId)) return;
+
     if (
       p.threadId === this.parent.threadId &&
       m.method === CodexRpcMethod.ITEM_COMPLETED &&
@@ -334,9 +353,11 @@ export class DelegatedStageAttempt {
     ) {
       if (!this.liveThreads.has(item.agentThreadId))
         this.liveThreads.set(item.agentThreadId, {});
-      this.stopForContractViolation("subagent_reuse_violation");
+      this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
+
       return;
     }
+
     if (
       p.threadId === this.parent.threadId &&
       m.method === CodexRpcMethod.ITEM_STARTED &&
@@ -345,29 +366,36 @@ export class DelegatedStageAttempt {
       const old = (item.receiverThreadIds ?? []).filter((id: string) =>
         this.parent.previous.has(id),
       );
+
       if (old.length) {
         for (const id of old)
           if (!this.liveThreads.has(id)) this.liveThreads.set(id, {});
-        this.stopForContractViolation("subagent_reuse_violation");
+        this.stopForContractViolation(CodexErrorCode.SUBAGENT_REUSE_VIOLATION);
+
         return;
       }
     }
+
     if (m.id !== undefined) {
       this.onEvent({
         type: "approval",
         data: { requestId: m.id, method: m.method!, params: p },
       });
+
       return;
     }
+
     if (
-      m.method === "rawResponseItem/completed" &&
+      m.method === CodexRpcMethod.RAW_RESPONSE_ITEM_COMPLETED &&
       item?.type === "function_call" &&
       item.name === "spawn_agent"
     ) {
       if (p.threadId !== this.parent.threadId) {
         this.stopForContractViolation(CodexErrorCode.SUBAGENT_LIMIT_EXCEEDED);
+
         return;
       }
+
       try {
         const args = JSON.parse(item.arguments);
         this.spawnCalls.set(item.call_id, args);
@@ -384,20 +412,24 @@ export class DelegatedStageAttempt {
         );
       }
     }
+
     if (
       m.method === CodexRpcMethod.ITEM_COMPLETED &&
       item?.type === "subAgentActivity" &&
       item.kind === "started"
     ) {
       this.liveThreads.set(item.agentThreadId, {});
+
       if (
         p.threadId !== this.parent.threadId ||
         this.nativeChildId ||
         this.parent.previous.has(item.agentThreadId)
       ) {
         this.stopForContractViolation(CodexErrorCode.SUBAGENT_LIMIT_EXCEEDED);
+
         return;
       }
+
       this.nativeChildId = item.agentThreadId;
       const id = this.nativeChildId!;
       const audit = (async () => {
@@ -410,12 +442,14 @@ export class DelegatedStageAttempt {
           );
           for (const [callId, args] of calls) this.spawnCalls.set(callId, args);
         }
+
         const args = this.spawnCalls.get(item.id);
         if (
           this.spawnCalls.size !== 1 ||
           !verifyChildSpawn(args, this.parent.assignment, this.input)
         )
           throw new Error(CodexErrorCode.SUBAGENT_SPAWN_CONTRACT_VIOLATION);
+
         return requestThreadWhenRolloutReady(
           this.rpc,
           CodexRpcMethod.THREAD_RESUME,
@@ -427,6 +461,7 @@ export class DelegatedStageAttempt {
       void audit
         .then((a) => {
           if (this.finished || this.stopping) return;
+
           if (
             a.thread.parentThreadId !== this.parent.threadId ||
             !matchesAgentSettings(a, this.input, true)
@@ -434,8 +469,10 @@ export class DelegatedStageAttempt {
             this.stopForContractViolation(
               CodexErrorCode.SUBAGENT_IDENTITY_OR_SETTINGS_MISMATCH,
             );
+
             return;
           }
+
           this.onEvent({
             type: "child",
             data: {
@@ -452,18 +489,21 @@ export class DelegatedStageAttempt {
           ),
         );
     }
+
     if (m.method === CodexRpcMethod.TURN_STARTED)
       this.liveThreads.set(p.threadId, {
         ...this.liveThreads.get(p.threadId),
         turnId: p.turn.id,
         status: "inProgress",
       });
+
     if (m.method === CodexRpcMethod.TURN_COMPLETED) {
       this.liveThreads.set(p.threadId, {
         ...this.liveThreads.get(p.threadId),
         turnId: p.turn.id,
         status: p.turn.status,
       });
+
       if (
         p.threadId === this.parent.threadId &&
         p.turn.status !== "completed" &&
@@ -471,13 +511,16 @@ export class DelegatedStageAttempt {
       ) {
         this.stopForContractViolation(
           p.turn.status === "interrupted"
-            ? "interrupted"
-            : (p.turn.error?.message ?? "agent_failed"),
+            ? CodexErrorCode.INTERRUPTED
+            : (p.turn.error?.message ?? CodexErrorCode.AGENT_FAILED),
         );
+
         return;
       }
+
       void this.readVerifiedChildResult();
     }
+
     if (m.method === CodexRpcMethod.THREAD_TOKEN_USAGE_UPDATED)
       this.liveThreads.get(p.threadId)!.usage = p.tokenUsage;
     if (
@@ -504,9 +547,7 @@ export class DelegatedStageAttempt {
         "contextCompaction",
       ].includes(item?.type)
     )
-      this.stopForContractViolation(
-        "parent_tool_violation: runtime_state_unknown",
-      );
+      this.stopForContractViolation(CodexErrorCode.PARENT_TOOL_VIOLATION);
     if (
       m.method === CodexRpcMethod.ITEM_STARTED ||
       m.method === CodexRpcMethod.ITEM_COMPLETED

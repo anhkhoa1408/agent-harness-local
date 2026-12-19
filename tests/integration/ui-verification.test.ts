@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createTempRepo } from "../support/temp-repo";
 import { taskFixture, planFixture } from "../support/task-fixture";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { runChecks } from "../../src/bootstrap/verification";
 import {
   collectScreenshots,
-  visualChecks,
   verifyImageEvidence,
 } from "../../src/infrastructure/execution/ui-verification";
+import { visualChecks } from "../../src/application/verification";
 import { acceptanceErrors, validatePlan } from "../../src/domain/acceptance";
 import { createVerifyHandler } from "../../src/application/pipeline/handlers/verify";
 import type { StageHandlerContext } from "../../src/application/pipeline/context";
@@ -36,17 +36,18 @@ const plan = () =>
   });
 
 test("visual reviewer receives an explicit boundary for behavior that static images cannot prove", async () => {
-  const f = await createTempRepo({ "app.js": "source" });
+  const repository = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-review-scope-"));
   const store = openStore(":memory:");
+
   try {
-    const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
+    const sourceCommit = await gitText(repository.root, ["rev-parse", "HEAD"]);
     const task = taskFixture({
-      worktree: f.root,
+      worktree: repository.root,
       sourceCommit,
       approvedPlanVersion: 1,
     });
-    const p = {
+    const currentPlan = {
       ...plan(),
       sourceCommit,
       criteria: [
@@ -73,7 +74,7 @@ test("visual reviewer receives an explicit boundary for behavior that static ima
       store: createRepositories(store),
       verificationIO,
       artifacts: () => dir,
-      planOf: () => p,
+      planOf: () => currentPlan,
       fingerprint: async () =>
         (store.getRecord("checks", task.id) as { fingerprint: string }[])[0]
           .fingerprint,
@@ -86,6 +87,7 @@ test("visual reviewer receives an explicit boundary for behavior that static ima
           context: { instruction: string },
         ) {
           instruction = context.instruction;
+
           return {
             screenshots: [
               {
@@ -107,7 +109,7 @@ test("visual reviewer receives an explicit boundary for behavior that static ima
     );
   } finally {
     store.close();
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -145,12 +147,13 @@ test("UI plan requires a mandatory E2E producer, valid criteria and distinct bou
 });
 
 test("runner deletes stale screenshot; producer must create fresh PNG and visual evidence survives cleanup", async () => {
-  const f = await createTempRepo({ "app.js": "source" });
+  const repository = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-evidence-"));
+
   try {
-    const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
-    const task = taskFixture({ worktree: f.root, sourceCommit });
-    const p = {
+    const sourceCommit = await gitText(repository.root, ["rev-parse", "HEAD"]);
+    const task = taskFixture({ worktree: repository.root, sourceCommit });
+    const currentPlan = {
       ...plan(),
       sourceCommit,
       checks: [
@@ -161,50 +164,70 @@ test("runner deletes stale screenshot; producer must create fresh PNG and visual
         },
       ],
     };
-    await mkdir(join(f.root, "evidence"));
-    await writeFile(join(f.root, selection.path), Buffer.from(png, "base64"));
-    const checks = await runChecks(task, p, new AbortController().signal, dir);
-    expect(checks[0].status).toBe("passed");
-    await expect(collectScreenshots(task, p, checks, dir)).rejects.toThrow(
-      "ENOENT",
+    await mkdir(join(repository.root, "evidence"));
+    await writeFile(
+      join(repository.root, selection.path),
+      Buffer.from(png, "base64"),
     );
+    const checks = await runChecks(
+      task,
+      currentPlan,
+      new AbortController().signal,
+      dir,
+    );
+    expect(checks[0].status).toBe("passed");
+    await expect(
+      collectScreenshots(task, currentPlan, checks, dir),
+    ).rejects.toThrow("ENOENT");
     const producer = `require('fs').writeFileSync('${selection.path}', Buffer.from('${png}', 'base64')); console.log('TAP version 13\\n1..1\\nok 1 - UI')`;
-    p.checks[0].args = ["-e", producer];
-    const fresh = await runChecks(task, p, new AbortController().signal, dir);
-    const shots = await collectScreenshots(task, p, fresh, dir);
-    const visual = visualChecks(task, p, fresh[0].fingerprint, shots, {
-      screenshots: [
-        { id: "desktop", passed: true, evidence: "Expected UI is visible" },
-      ],
-    });
+    currentPlan.checks[0].args = ["-e", producer];
+    const fresh = await runChecks(
+      task,
+      currentPlan,
+      new AbortController().signal,
+      dir,
+    );
+    const shots = await collectScreenshots(task, currentPlan, fresh, dir);
+    const visual = visualChecks(
+      task,
+      currentPlan,
+      fresh[0].fingerprint,
+      shots,
+      {
+        screenshots: [
+          { id: "desktop", passed: true, evidence: "Expected UI is visible" },
+        ],
+      },
+    );
     expect(visual[0]).toMatchObject({
       id: "ui:desktop",
       status: "passed",
       fingerprint: fresh[0].fingerprint,
     });
-    await rm(join(f.root, "evidence"), { recursive: true });
+    await rm(join(repository.root, "evidence"), { recursive: true });
     await expect(verifyImageEvidence(visual)).resolves.toBeUndefined();
     await writeFile(visual[0].evidencePath, "tampered");
     await expect(verifyImageEvidence(visual)).rejects.toThrow(
       "ui_evidence_changed",
     );
   } finally {
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
 test("visual gate refuses omitted verdicts and delivery cannot accept missing or stale UI evidence", async () => {
-  const f = await createTempRepo({ "app.js": "source" });
+  const repository = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "ui-gate-"));
+
   try {
-    const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
+    const sourceCommit = await gitText(repository.root, ["rev-parse", "HEAD"]);
     const task = taskFixture({
-      worktree: f.root,
+      worktree: repository.root,
       sourceCommit,
       approvedPlanVersion: 1,
     });
-    const p = { ...plan(), sourceCommit };
+    const currentPlan = { ...plan(), sourceCommit };
     const check = {
       id: "feature-unit",
       taskId: task.id,
@@ -216,11 +239,14 @@ test("visual gate refuses omitted verdicts and delivery cannot accept missing or
       evidencePath: "/log",
       reason: null,
     };
-    await mkdir(join(f.root, "evidence"));
-    await writeFile(join(f.root, selection.path), Buffer.from(png, "base64"));
-    const shots = await collectScreenshots(task, p, [check], dir);
+    await mkdir(join(repository.root, "evidence"));
+    await writeFile(
+      join(repository.root, selection.path),
+      Buffer.from(png, "base64"),
+    );
+    const shots = await collectScreenshots(task, currentPlan, [check], dir);
     expect(() =>
-      visualChecks(task, p, "snap", shots, { screenshots: [] }),
+      visualChecks(task, currentPlan, "snap", shots, { screenshots: [] }),
     ).toThrow("ui_verdict_incomplete");
     const review = {
       taskId: task.id,
@@ -230,27 +256,27 @@ test("visual gate refuses omitted verdicts and delivery cannot accept missing or
       criteria: [{ id: "AC-1", passed: true, evidence: "test" }],
       verdict: "pass" as const,
     };
-    expect(acceptanceErrors(task, p, [check], review, "snap")).toContain(
-      "required_ui:desktop",
-    );
-    const visual = visualChecks(task, p, "snap", shots, {
+    expect(
+      acceptanceErrors(task, currentPlan, [check], review, "snap"),
+    ).toContain("required_ui:desktop");
+    const visual = visualChecks(task, currentPlan, "snap", shots, {
       screenshots: [
         { id: "desktop", passed: false, evidence: "Layout is wrong" },
       ],
     });
     expect(
-      acceptanceErrors(task, p, [check, ...visual], review, "snap"),
+      acceptanceErrors(task, currentPlan, [check, ...visual], review, "snap"),
     ).toContain("required_ui:desktop");
     visual[0].status = "passed";
     expect(
-      acceptanceErrors(task, p, [check, ...visual], review, "snap"),
+      acceptanceErrors(task, currentPlan, [check, ...visual], review, "snap"),
     ).toEqual([]);
     visual[0].fingerprint = "old";
     expect(
-      acceptanceErrors(task, p, [check, ...visual], review, "snap"),
+      acceptanceErrors(task, currentPlan, [check, ...visual], review, "snap"),
     ).toContain("required_ui:desktop");
   } finally {
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });

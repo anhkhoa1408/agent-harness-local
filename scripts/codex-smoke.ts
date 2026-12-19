@@ -2,6 +2,7 @@ import { connectCodex } from "../src/infrastructure/codex/client";
 const args = process.argv.slice(2);
 const value = (flag: string) => args[args.indexOf(flag) + 1];
 const client = await connectCodex();
+
 try {
   if (args.includes("--catalog"))
     console.log(JSON.stringify(await client.listModels(), null, 2));

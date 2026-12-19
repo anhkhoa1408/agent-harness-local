@@ -1,9 +1,4 @@
-export type Delivery = {
-  mode: "github" | "local";
-  commit: string;
-  reportPath: string;
-  prUrl: string | null;
-};
+export type { Delivery } from "../ports";
 export interface GitHubPort {
   findPullRequest(
     repo: string,

@@ -8,6 +8,7 @@ import { createRepositories } from "../../src/infrastructure/persistence/reposit
 import { planFixture, taskFixture } from "../support/task-fixture";
 test("typed repositories read the existing SQLite record keys", () => {
   const raw = openStore(":memory:");
+
   try {
     raw.putRecord("plan", "task:1", planFixture());
     const data = createRepositories(raw);
@@ -20,6 +21,7 @@ test("typed repositories read the existing SQLite record keys", () => {
 });
 test("unit of work rolls back task, event and plan writes together", () => {
   const raw = openStore(":memory:");
+
   try {
     const data = createRepositories(raw);
     expect(() =>
@@ -38,6 +40,7 @@ test("unit of work rolls back task, event and plan writes together", () => {
 });
 test("nested savepoint rolls back only the failed inner unit of work", () => {
   const raw = openStore(":memory:");
+
   try {
     const data = createRepositories(raw);
     data.atomic(() => {
@@ -57,6 +60,7 @@ test("nested savepoint rolls back only the failed inner unit of work", () => {
 });
 test("typed writes retain lease fencing for records, commands and events", () => {
   const raw = openStore(":memory:");
+
   try {
     const task = raw.createTask(taskFixture());
     const lease = claimLease(raw.db, "old", 100, 50)!;

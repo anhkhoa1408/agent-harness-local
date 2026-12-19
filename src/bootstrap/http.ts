@@ -9,13 +9,14 @@ import { sessionCrypto } from "../infrastructure/system/session-crypto";
 import { artifactReader } from "../infrastructure/system/artifacts";
 import { systemRuntime } from "../infrastructure/runtime/system";
 import { validation } from "../infrastructure/validation/gateway";
-import { gitText } from "../infrastructure/repositories/inspect";
+import { gitText } from "../infrastructure/repositories/git";
 import { createServices } from "./services";
 import { createHttpHandler as handler } from "../presentation/http/http";
 import { getCodexLogin } from "../infrastructure/codex/login";
 import { pickFolder } from "../infrastructure/system/folder-picker";
 import { bootstrapSession as bootstrap } from "../presentation/http/local-session";
 export { SettingsSchema } from "../infrastructure/validation/settings";
+
 export function createSessionService(raw: Store) {
   return new SessionService(
     createServices(raw).store,
@@ -23,9 +24,11 @@ export function createSessionService(raw: Store) {
     systemRuntime,
   );
 }
+
 export function bootstrapSession(request: Request, store: Store) {
   return bootstrap(request, createSessionService(store));
 }
+
 export function createHttpHandler(
   raw: Store,
   data: string,
@@ -34,6 +37,7 @@ export function createHttpHandler(
   folderPicker = pickFolder,
 ) {
   const services = createServices(raw, data, { listModels: models });
+
   return handler({
     modelService: services.models,
     taskService: services.tasks,

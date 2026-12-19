@@ -1,7 +1,8 @@
-import type { StageNode } from "@/domain/pipeline-progress";
-import { stageLabel } from "@/lib/api";
+import type { StageNode } from "@/presentation/dto";
+import { stageLabel } from "@/lib/labels";
 import { StageIndicator } from "@/components/atoms/stage-indicator";
 import { cn } from "@/lib/utils";
+
 export function Pipeline({
   nodes,
   compact = false,

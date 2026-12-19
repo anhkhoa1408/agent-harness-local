@@ -11,7 +11,7 @@ import {
   collectScreenshots,
   verifyImageEvidence,
 } from "./ui-verification";
-import { gitText } from "../repositories/inspect";
+import { gitText } from "../repositories/git";
 import { fingerprintWorktree } from "../repositories/fingerprint";
 
 import type { VerificationPort } from "../../application/verification";
@@ -25,6 +25,7 @@ export const verificationIO: VerificationPort = {
   async readReport(path) {
     if ((await stat(path)).size > ExecutionLimits.MAX_EVIDENCE_FILE_BYTES)
       throw new Error(ExecutionErrorCode.REPORT_TOO_LARGE);
+
     return readFile(path, "utf8");
   },
   runProcess,

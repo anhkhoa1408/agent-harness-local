@@ -39,7 +39,7 @@ function attemptNeedsWork(attempt: ProgressAttempt, output: ProgressOutput) {
     (attempt.stage === PipelineStage.VERIFY &&
       !attempt.nextStage &&
       Array.isArray(output) &&
-      output.some((c) => c.status !== "passed"))
+      output.some((item) => item.status !== "passed"))
   );
 }
 
@@ -52,16 +52,21 @@ export function pipelineProgress(
     state: "pending",
     label: "Chưa tới",
   }));
-  const node = (stage: Stage) => nodes.find((n) => n.stage === stage)!;
+  const node = (stage: Stage) =>
+    nodes.find((currentNode) => currentNode.stage === stage)!;
+
   const reset = (targets: readonly Stage[]) => {
-    for (const s of targets) {
-      const n = node(s);
-      if (n.state !== "pending") n.label = "Cần chạy lại";
-      n.state = "pending";
+    for (const target of targets) {
+      const stageNode = node(target);
+      if (stageNode.state !== "pending") stageNode.label = "Cần chạy lại";
+      stageNode.state = "pending";
     }
   };
+
   // Store returns attempts in insertion order, including subsequent retries.
-  for (const attempt of attempts.filter((a) => a.taskId === task.id)) {
+  for (const attempt of attempts.filter(
+    (currentAttempt) => currentAttempt.taskId === task.id,
+  )) {
     if (attempt.stage === PipelineStage.ANALYZE)
       reset(stages.slice(stages.indexOf(PipelineStage.PLAN)));
     if (attempt.stage === PipelineStage.PLAN)
@@ -86,6 +91,7 @@ export function pipelineProgress(
       attempt.stage === PipelineStage.PLAN &&
       output?.version != null &&
       task.approvedPlanVersion === output.version;
+
     if (
       attempt.status === AttemptStatus.COMPLETED &&
       !needsWork &&
@@ -111,6 +117,7 @@ export function pipelineProgress(
       current.label = "Chưa hoàn tất";
     }
   }
+
   if (task.status === TaskStatus.COMPLETED) {
     if (node(PipelineStage.REPAIR).state === "pending")
       Object.assign(node(PipelineStage.REPAIR), {
@@ -125,8 +132,10 @@ export function pipelineProgress(
         state: "skipped",
         label: "Thay bằng vòng sửa",
       });
+
     return nodes;
   }
+
   // A command can invalidate approval before the next attempt is recorded.
   if (task.stage === PipelineStage.ANALYZE)
     reset(stages.slice(stages.indexOf(PipelineStage.PLAN)));
@@ -156,5 +165,6 @@ export function pipelineProgress(
             )
           ? "attention"
           : "current";
+
   return nodes;
 }

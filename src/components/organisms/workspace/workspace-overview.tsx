@@ -1,7 +1,8 @@
-import type { TaskWithProgress } from "@/domain/pipeline-progress";
+import type { TaskWithProgress } from "@/presentation/dto";
 import { Activity, Layers3, CircleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+
 export function WorkspaceOverview({
   tasks,
   health,
@@ -13,17 +14,18 @@ export function WorkspaceOverview({
     { label: "Tổng task", value: tasks.length, icon: Layers3 },
     {
       label: "Đang thực thi",
-      value: tasks.filter((t) => t.status === "running").length,
+      value: tasks.filter((task) => task.status === "running").length,
       icon: Activity,
     },
     {
       label: "Cần bạn xử lý",
-      value: tasks.filter((t) =>
-        ["waiting_input", "waiting_approval", "blocked"].includes(t.status),
+      value: tasks.filter((task) =>
+        ["waiting_input", "waiting_approval", "blocked"].includes(task.status),
       ).length,
       icon: CircleAlert,
     },
   ];
+
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">

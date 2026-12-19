@@ -11,12 +11,14 @@ export function createRecordRepository(db: DatabaseSync) {
     "SELECT body FROM records WHERE kind=? ORDER BY rowid",
   );
   const remove = db.prepare("DELETE FROM records WHERE kind=? AND id=?");
+
   return {
     putRecord(kind: string, id: string, value: unknown) {
       put.run(kind, id, json(value));
     },
     getRecord(kind: string, id: string): unknown {
       const row = get.get(kind, id) as Row | undefined;
+
       return row ? JSON.parse(row.body) : null;
     },
     listRecords(kind: string): unknown[] {

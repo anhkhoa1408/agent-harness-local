@@ -6,6 +6,7 @@ import { taskFixture } from "../support/task-fixture";
 
 test("notification feed only returns pending permissions for running manual tasks and requires a local session", async () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(taskFixture({ executionMode: "manual" }));
     store.updateTask(

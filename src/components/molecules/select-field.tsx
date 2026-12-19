@@ -8,6 +8,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 export type SelectOption = { value: string; label: string };
+
 export function SelectField({
   id,
   name,
@@ -35,6 +36,7 @@ export function SelectField({
 }) {
   const [local, setLocal] = useState(defaultValue ?? "");
   const selected = value ?? local;
+
   return (
     <Select
       name={name}

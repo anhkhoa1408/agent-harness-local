@@ -6,6 +6,7 @@ import type { ApplicationStore } from "../ports";
 import type { Attempt } from "../pipeline-contracts";
 
 import { workerEvent as event } from "./events";
+
 export function restoreInterruptedTasks(
   store: ApplicationStore,
   bootId: string | null,
@@ -21,7 +22,7 @@ export function restoreInterruptedTasks(
   // Unknown runtimes survive process death. An explicit reconciliation is required before reuse.
   for (const task of store.tasks
     .list()
-    .filter((t) => t.status === TaskStatus.RUNNING))
+    .filter((currentTask) => currentTask.status === TaskStatus.RUNNING))
     store.atomic(() => {
       const ownership = store.ownership.get(task.id) as {
         bootId: string | null;
@@ -41,6 +42,7 @@ export function restoreInterruptedTasks(
         event(EventType.RECOVERY_REQUIRED),
       );
     });
+
   for (const record of store.exclusions.list() as {
     taskId: string;
     bootId: string | null;
@@ -65,6 +67,7 @@ export function restoreInterruptedTasks(
           );
       });
   }
+
   for (const command of store.commands.running())
     store.commands.finish(command.id, {
       error: "interrupted_command_check_state",

@@ -5,13 +5,14 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   collectScreenshots,
-  visualChecks,
   verifyImageEvidence,
 } from "../../src/infrastructure/execution/ui-verification";
+import { visualChecks } from "../../src/application/verification";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
-import { gitText } from "../../src/infrastructure/repositories/inspect";
+import { gitText } from "../../src/infrastructure/repositories/git";
 import { createTempRepo } from "../support/temp-repo";
 import { planFixture, taskFixture } from "../support/task-fixture";
+
 function render(
   component: "UiVerificationPlan" | "ScreenshotLinks",
   props: unknown,
@@ -21,6 +22,7 @@ function render(
     import { ${component} } from './src/components/organisms/task-detail/ui-verification.tsx';
     globalThis.React = React;
     console.log(renderToStaticMarkup(React.createElement(${component}, JSON.parse(process.argv[1]))));`;
+
   return execFileSync(
     process.execPath,
     [
@@ -38,10 +40,11 @@ function render(
 test("selected UI plan is readable and real browser screenshot becomes frozen verification evidence", async ({
   page,
 }) => {
-  const f = await createTempRepo({ "app.js": "source" });
+  const repository = await createTempRepo({ "app.js": "source" });
   const artifacts = await mkdtemp(join(tmpdir(), "browser-ui-evidence-"));
+
   try {
-    const sourceCommit = await gitText(f.root, ["rev-parse", "HEAD"]);
+    const sourceCommit = await gitText(repository.root, ["rev-parse", "HEAD"]);
     const plan = planFixture({
       sourceCommit,
       checks: [{ ...planFixture().checks[0], kind: "e2e" }],
@@ -58,7 +61,7 @@ test("selected UI plan is readable and real browser screenshot becomes frozen ve
         ],
       },
     });
-    const task = taskFixture({ worktree: f.root, sourceCommit });
+    const task = taskFixture({ worktree: repository.root, sourceCommit });
     const html = render("UiVerificationPlan", { plan });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.setContent(`<main>${html}</main>`);
@@ -69,13 +72,13 @@ test("selected UI plan is readable and real browser screenshot becomes frozen ve
       page.getByText("Tiêu chí: AC-1", { exact: false }),
     ).toBeVisible();
     await expect(page.getByText("mobile", { exact: true })).toBeVisible();
-    await mkdir(join(f.root, "evidence"));
+    await mkdir(join(repository.root, "evidence"));
     await page.screenshot({
-      path: join(f.root, "evidence/mobile.png"),
+      path: join(repository.root, "evidence/mobile.png"),
       fullPage: false,
     });
     const fingerprint = await fingerprintWorktree(
-      f.root,
+      repository.root,
       ["evidence/mobile.png"],
       sourceCommit,
     );
@@ -112,7 +115,7 @@ test("selected UI plan is readable and real browser screenshot becomes frozen ve
       page.getByRole("link", { name: /Mở ảnh kiểm chứng/ }),
     ).toHaveAttribute("href", "/api/artifacts/ui%3Amobile");
   } finally {
-    await f.dispose();
+    await repository.dispose();
     await rm(artifacts, { recursive: true, force: true });
   }
 });

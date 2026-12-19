@@ -1,6 +1,6 @@
 import { StoryService } from "../support/services";
 import { PlanService } from "../support/services";
-import { gitText as readStoryGit } from "../../src/infrastructure/repositories/inspect";
+import { gitText as readStoryGit } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree as fingerprintStoryWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import { test, expect } from "vitest";
 import { openStore } from "../../src/infrastructure/persistence/store";
@@ -8,6 +8,7 @@ import { taskFixture, planFixture } from "../support/task-fixture";
 
 test("versioned comments revise the plan without resetting worktree or repair budget", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(taskFixture());
     const plan = planFixture({ taskId: task.id });

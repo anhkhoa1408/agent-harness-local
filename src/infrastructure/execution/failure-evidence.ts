@@ -2,10 +2,13 @@ import { ExecutionLimits } from "./constants/execution-limits";
 
 import { open } from "node:fs/promises";
 import type { CheckResult } from "../../domain/evidence";
+
 async function tail(path: string | undefined) {
   if (!path) return null;
+
   try {
     const file = await open(path, "r");
+
     try {
       const size = (await file.stat()).size;
       const buffer = Buffer.alloc(
@@ -17,6 +20,7 @@ async function tail(path: string | undefined) {
         buffer.length,
         Math.max(0, size - buffer.length),
       );
+
       return buffer
         .toString("utf8")
         .slice(-ExecutionLimits.MAX_FAILURE_EXCERPT_CHARACTERS);
@@ -27,10 +31,12 @@ async function tail(path: string | undefined) {
     return null;
   }
 }
+
 export async function failureEvidence(checks: CheckResult[]) {
   const failures = checks.filter(
-    (c) => c.status !== "passed" && c.status !== "not_applicable",
+    (check) => check.status !== "passed" && check.status !== "not_applicable",
   );
+
   return {
     checks: await Promise.all(
       failures

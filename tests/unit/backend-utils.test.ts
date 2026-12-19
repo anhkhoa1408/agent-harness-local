@@ -38,6 +38,7 @@ test("content hashing retains UTF-8 text and base64 screenshot input contracts",
 
 test("contained paths support new descendants and reject traversal or escaping symlinks", async () => {
   const temp = await mkdtemp(join(tmpdir(), "harness-utils-"));
+
   try {
     const root = join(temp, "root");
     await mkdir(root);
@@ -71,6 +72,7 @@ test("retry delay respects the deadline and caps exponential growth", async () =
   let settled = false;
   const pending = waitForRetry(80, 1020).then((delay) => {
     settled = true;
+
     return delay;
   });
   await vi.advanceTimersByTimeAsync(19);

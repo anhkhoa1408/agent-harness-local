@@ -1,25 +1,35 @@
 import { ExecutionMode } from "../../domain/constants/execution-mode";
 import { ValidationLimits } from "../../domain/constants/validation-limits";
+import { StoryMode } from "../../domain/constants/story-mode";
 import {
   stages,
   aiStages,
   statuses,
   type AiStage,
+  type Analysis,
+  type ControlCommand,
+  type NewTask,
+  type Plan,
+  type RepoProfile,
+  type Repository,
+  type Review,
+  type Story,
+  type StorySelection,
+  type Task,
+  type VisualReview,
 } from "../../domain/contracts";
-export * from "../../domain/contracts";
 
 import { z } from "zod";
-export const StageSchema = z.enum(stages);
-export const StatusSchema = z.enum(statuses);
+const StageSchema = z.enum(stages);
+const StatusSchema = z.enum(statuses);
 export const ModelChoiceSchema = z.object({
   model: z.string().min(1),
   effort: z.string().min(1),
 });
 export const ModelMapSchema = z.object(
-  Object.fromEntries(aiStages.map((s) => [s, ModelChoiceSchema])) as Record<
-    AiStage,
-    typeof ModelChoiceSchema
-  >,
+  Object.fromEntries(
+    aiStages.map((aiStage) => [aiStage, ModelChoiceSchema]),
+  ) as Record<AiStage, typeof ModelChoiceSchema>,
 );
 export const ExecutionModeSchema = z.enum(ExecutionMode.ALL);
 export const NewTaskSchema = z.object({
@@ -38,7 +48,7 @@ export const NewTaskSchema = z.object({
   deliveryMode: z.enum(["github", "local"]),
   executionMode: ExecutionModeSchema.optional(),
   models: ModelMapSchema,
-});
+}) satisfies z.ZodType<NewTask>;
 export const TaskSchema = NewTaskSchema.extend({
   id: z.string().min(1),
   stage: StageSchema,
@@ -53,7 +63,7 @@ export const TaskSchema = NewTaskSchema.extend({
   resumeStage: StageSchema.nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
-});
+}) satisfies z.ZodType<Task>;
 export const ControlCommandSchema = z.object({
   id: z.string().min(1).max(ValidationLimits.MAX_COMMAND_ID_CHARACTERS),
   taskId: z.string().min(1),
@@ -71,7 +81,7 @@ export const ControlCommandSchema = z.object({
   ]),
   expectedRevision: z.number().int().nonnegative(),
   payload: z.unknown(),
-});
+}) satisfies z.ZodType<ControlCommand>;
 export const RepositorySchema = z.object({
   id: z.string(),
   root: z.string(),
@@ -79,7 +89,7 @@ export const RepositorySchema = z.object({
   remote: z.string().nullable(),
   head: z.string(),
   dirty: z.boolean(),
-});
+}) satisfies z.ZodType<Repository>;
 export const CommandSpecSchema = z.object({
   id: z.string().min(1),
   executable: z.string().min(1),
@@ -102,7 +112,7 @@ export const RepoProfileSchema = z.object({
   prerequisites: z.array(z.string()),
   evidence: z.array(z.object({ path: z.string(), reason: z.string() })),
   unknowns: z.array(z.string()),
-});
+}) satisfies z.ZodType<RepoProfile>;
 export const CheckSpecSchema = CommandSpecSchema.extend({
   kind: z.enum(["unit", "integration", "e2e", "build", "typecheck"]),
   required: z.boolean(),
@@ -153,7 +163,7 @@ export const VisualReviewSchema = z.object({
       }),
     )
     .max(ValidationLimits.MAX_SELECTED_SCREENSHOTS),
-});
+}) satisfies z.ZodType<VisualReview>;
 export const StorySchema = z.object({
   id: z
     .string()
@@ -172,13 +182,13 @@ export const StorySchema = z.object({
   dependsOn: z.array(z.string()),
   criterionIds: z.array(z.string()).min(1),
   stepIds: z.array(z.string()).min(1),
-});
+}) satisfies z.ZodType<Story>;
 export const StorySelectionSchema = z.object({
   planVersion: z.number().int().positive(),
   storyIds: z.array(z.string()).min(1),
-  mode: z.enum(["separate_pr", "shared_pr"]),
+  mode: z.enum(StoryMode.ALL),
   continueAutomatically: z.boolean().default(false),
-});
+}) satisfies z.ZodType<StorySelection>;
 export const PlanSchema = z.object({
   stories: z.array(StorySchema).min(1).optional(),
   taskId: z.string(),
@@ -209,7 +219,7 @@ export const PlanSchema = z.object({
   dependencies: z.array(z.string()),
   environment: z.array(z.string()),
   unresolved: z.array(z.string()),
-});
+}) satisfies z.ZodType<Plan>;
 export const AnalysisSchema = z.object({
   requirement: z.string().min(1),
   questions: z.array(
@@ -219,7 +229,7 @@ export const AnalysisSchema = z.object({
       recommendation: z.string(),
     }),
   ),
-});
+}) satisfies z.ZodType<Analysis>;
 export const ReviewSchema = z.object({
   taskId: z.string(),
   fingerprint: z.string(),
@@ -240,7 +250,7 @@ export const ReviewSchema = z.object({
     z.object({ id: z.string(), passed: z.boolean(), evidence: z.string() }),
   ),
   verdict: z.enum(["pass", "changes_requested", "needs_input"]),
-});
+}) satisfies z.ZodType<Review>;
 export const PlanCommentInputSchema = z.object({
   version: z.number().int().positive(),
   target: z.string().min(1),

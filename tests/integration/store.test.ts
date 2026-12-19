@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { openStore } from "../../src/infrastructure/persistence/store";
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const directory of dirs.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 const choice = { model: "fixture-model", effort: "medium" };
 const input = {
@@ -26,18 +27,19 @@ const input = {
 };
 test("duplicate control commands are consumed once and payload changes are rejected", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
-    const c = {
+    const item = {
       id: "cmd-1",
       taskId: task.id,
       kind: "start" as const,
       expectedRevision: 0,
       payload: {},
     };
-    expect(store.enqueue(c)).toBe(true);
-    expect(store.enqueue(c)).toBe(false);
-    expect(() => store.enqueue({ ...c, kind: "cancel" })).toThrow(
+    expect(store.enqueue(item)).toBe(true);
+    expect(store.enqueue(item)).toBe(false);
+    expect(() => store.enqueue({ ...item, kind: "cancel" })).toThrow(
       "command_conflict",
     );
     expect(store.nextCommand()?.id).toBe("cmd-1");
@@ -50,6 +52,7 @@ test("duplicate control commands are consumed once and payload changes are rejec
 });
 test("stale update preserves state and does not append a false event", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
     store.updateTask(
@@ -89,6 +92,7 @@ test("task and running command survive restart for reconciliation", () => {
   first.nextCommand();
   first.close();
   const second = openStore(path);
+
   try {
     expect(second.getTask(task.id).title).toBe("Filter");
     expect(second.runningCommands()).toHaveLength(1);
@@ -100,6 +104,7 @@ test("task and running command survive restart for reconciliation", () => {
 });
 test("invalid state is rejected atomically and task identity cannot be overwritten", () => {
   const store = openStore(":memory:");
+
   try {
     const task = store.createTask(input);
     expect(() =>

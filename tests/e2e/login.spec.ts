@@ -24,6 +24,7 @@ for (const path of ["/", "/settings", "/tasks/not-signed-in"]) {
     await expect(button).toBeEnabled();
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(1);
     await expect(page.getByRole("navigation")).toHaveCount(0);
+
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 390, height: 844 },
@@ -91,6 +92,7 @@ test("expired login keeps visitor on login and allows retry", async ({
   let status = "signed_out";
   await page.route("**/api/codex-auth", (route) => {
     if (route.request().method() === "POST") status = "waiting";
+
     return route.fulfill({
       json: {
         status,
@@ -115,7 +117,9 @@ test("expired login keeps visitor on login and allows retry", async ({
   );
   await expect(button).toBeEnabled();
   await expect(page).toHaveURL(/\/login$/);
-  for (const popup of context.pages().filter((p) => p !== page))
+  for (const popup of context
+    .pages()
+    .filter((currentPage) => currentPage !== page))
     await popup.close();
 });
 

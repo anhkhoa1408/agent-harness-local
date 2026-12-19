@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+
 export function FeedbackMessage({
   tone,
   children,
@@ -10,6 +11,7 @@ export function FeedbackMessage({
 }) {
   const Icon =
     tone === "error" ? AlertCircle : tone === "success" ? CheckCircle2 : Info;
+
   return (
     <Alert
       variant={tone === "error" ? "destructive" : "default"}

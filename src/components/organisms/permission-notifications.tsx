@@ -5,8 +5,8 @@ import { api } from "@/lib/api";
 import {
   notificationsSupported,
   pollApprovalNotifications,
-  type PendingApproval,
 } from "@/lib/approval-notifications";
+import type { PendingApproval } from "@/presentation/dto";
 
 export function PermissionNotifications() {
   const [permission, setPermission] = useState<
@@ -21,16 +21,20 @@ export function PermissionNotifications() {
       );
     refresh();
     window.addEventListener("focus", refresh);
+
     return () => window.removeEventListener("focus", refresh);
   }, []);
   useEffect(() => {
     if (permission !== "granted") return;
     const controller = new AbortController();
+
     const poll = async () => {
       if (Notification.permission !== "granted") {
         setPermission(Notification.permission);
+
         return;
       }
+
       try {
         await pollApprovalNotifications(
           () =>
@@ -48,16 +52,20 @@ export function PermissionNotifications() {
           setError("Không thể nhận thông báo. Đang thử lại…");
       }
     };
+
     void poll();
     const timer = setInterval(() => void poll(), 3000);
+
     return () => {
       controller.abort();
       clearInterval(timer);
     };
   }, [permission]);
+
   async function enable() {
     setBusy(true);
     setError("");
+
     try {
       setPermission(await Notification.requestPermission());
     } catch {
@@ -66,7 +74,9 @@ export function PermissionNotifications() {
       setBusy(false);
     }
   }
+
   if (permission === "loading") return null;
+
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {permission === "default" ? (

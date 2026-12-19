@@ -25,7 +25,7 @@ import type {
 import { workerEvent as event } from "./events";
 import { restoreInterruptedTasks } from "./recover-state";
 import { processControlCommand } from "./control-commands";
-import { executeStageAttempt } from "./attempt-execution";
+import { executeStageAttempt, findStoryRun } from "./attempt-execution";
 export interface WorkerLeasePort {
   claim(owner: string, now: number, ttl: number): Lease | null;
   renew(lease: Lease, now: number, ttl: number): boolean;
@@ -37,6 +37,14 @@ export interface WorkerLeasePort {
     planService: PlanService;
   };
 }
+type WorkerScope = ReturnType<WorkerLeasePort["scope"]>;
+const storyRunStages: readonly Task["stage"][] = [
+  PipelineStage.IMPLEMENT,
+  PipelineStage.REPAIR,
+  PipelineStage.VERIFY,
+  PipelineStage.REVIEW,
+];
+
 export class WorkerRuntime {
   private active: ActiveStageAttempt | null = null;
   private lost = false;
@@ -53,163 +61,192 @@ export class WorkerRuntime {
       runtime.now(),
       WorkerLease.WORKER_LEASE_TTL_MS,
     );
+
     if (!lease) throw new Error(ApplicationErrorCode.WORKER_ALREADY_RUNNING);
-    const { store, handlers, storyService, planService } =
-      this.leases.scope(lease);
+    const scope = this.leases.scope(lease);
+    const { store } = scope;
     const bootId = runtime.bootIdentity();
     store.health.put("worker", { at: runtime.now(), owner: lease.owner });
-    const heartbeat = runtime.every(
-      WorkerLease.WORKER_HEARTBEAT_INTERVAL_MS,
-      () => {
-        if (
-          !this.leases.renew(
-            lease,
-            runtime.now(),
-            WorkerLease.WORKER_LEASE_TTL_MS,
-          )
-        ) {
-          this.lost = true;
-          this.active?.abort.abort();
-        } else
-          store.health.put("worker", {
-            at: runtime.now(),
-            owner: lease.owner,
-          });
-      },
-    );
+    const stopHeartbeat = this.startHeartbeat(lease, store);
     const stop = () => this.active?.abort.abort();
     signal.addEventListener("abort", stop);
     restoreInterruptedTasks(store, bootId);
+
     try {
       while (!signal.aborted && !this.lost) {
-        let c;
-        while ((c = store.commands.next()))
-          processControlCommand(
-            store,
-            storyService,
-            planService,
-            this.active,
-            c,
-            this.validation,
-            runtime,
-          );
+        this.processPendingCommands(scope);
+
         if (signal.aborted) break;
-        for (const feature of store.tasks
-          .list()
-          .filter(
-            (t) =>
-              t.splitIntoStories &&
-              t.status === TaskStatus.BLOCKED &&
-              t.reason === TaskReason.STORY_RUNNING,
-          ))
-          await storyService.reconcileFeatureStories(feature.id, signal);
+        await this.reconcileRunningFeatures(scope);
+
         if (!this.active && !store.exclusions.list().length) {
-          const claimed = store.atomic(() => {
-            const next = store.tasks
-              .list()
-              .reverse()
-              .find((t) => t.status === TaskStatus.QUEUED);
-            if (!next) return null;
-            const abort = new AbortController();
-            const attempt: Attempt = {
-              id: runtime.id(),
-              taskId: next.id,
-              storyId:
-                storyService.getExecution(next.id)?.activeStoryId ??
-                next.storyId ??
-                null,
-              planVersion: next.planVersion,
-              baselineCommit:
-                storyService.getExecution(next.id)?.baselineCommit ??
-                next.sourceCommit,
-              stage: next.stage,
-              leaseEpoch: lease.epoch,
-              status: AttemptStatus.RUNNING,
-              output: null,
-              model:
-                applyEffortPolicy(next.models)[
-                  next.stage as keyof Task["models"]
-                ] ?? null,
-              bundleHash: null,
-              threadId: null,
-              turnId: null,
-              fingerprint: null,
-            };
-            const task = store.tasks.update(
-              next.id,
-              next.revision,
-              {
-                status: TaskStatus.RUNNING,
-                repairCount:
-                  next.repairCount +
-                  (next.stage === PipelineStage.REPAIR ? 1 : 0),
-              },
-              event(EventType.STAGE_STARTED, {
-                attemptId: attempt.id,
-                stage: next.stage,
-                model: attempt.model,
-              }),
-            );
-            store.attempts.put(attempt.id, attempt);
-            const run = storyService
-              .listStoryRuns(next.featureId ?? next.id)
-              .find((r) => r.storyId === attempt.storyId);
-            if (
-              run &&
-              !run.childTaskId &&
-              [
-                PipelineStage.IMPLEMENT,
-                PipelineStage.REPAIR,
-                PipelineStage.VERIFY,
-                PipelineStage.REVIEW,
-              ].some((value) => value === next.stage)
-            )
-              store.storyRuns.put(storyKey(run), {
-                ...run,
-                state: StoryRunState.RUNNING,
-                baselineCommit: attempt.baselineCommit!,
-                updatedAt: runtime.now(),
-              });
-            store.ownership.put(next.id, {
-              bootId,
-              workerPid: runtime.pid,
-            });
-            return { next, task, attempt, abort };
-          });
-          if (claimed) {
-            const { next, task, attempt, abort } = claimed;
-            const entry = {
-              taskId: next.id,
-              abort,
-              stop: null as "paused" | "cancelled" | null,
-              promise: Promise.resolve(),
-            };
-            this.active = entry;
-            entry.promise = this.executeAttempt(
-              store,
-              handlers,
-              storyService,
-              bootId,
-              next,
-              attempt,
-              task,
-              entry,
-            );
-          }
+          const claimed = this.claimNextQueuedTask(scope, lease, bootId);
+
+          if (claimed) this.startAttempt(scope, bootId, claimed);
         }
+
         await runtime.sleep(WorkerTiming.WORKER_POLL_INTERVAL_MS);
       }
+
       const pending = this.active;
+
       if (pending) {
         pending.abort.abort();
         await pending.promise;
       }
     } finally {
-      heartbeat();
+      stopHeartbeat();
       signal.removeEventListener("abort", stop);
       if (!this.lost) store.health.put("worker", { at: 0, owner: lease.owner });
       this.leases.release(lease);
     }
+  }
+  // Renews the lease; on loss, aborts the active attempt and stops the loop.
+  private startHeartbeat(lease: Lease, store: ApplicationStore) {
+    const { runtime } = this;
+
+    return runtime.every(WorkerLease.WORKER_HEARTBEAT_INTERVAL_MS, () => {
+      if (
+        !this.leases.renew(
+          lease,
+          runtime.now(),
+          WorkerLease.WORKER_LEASE_TTL_MS,
+        )
+      ) {
+        this.lost = true;
+        this.active?.abort.abort();
+      } else
+        store.health.put("worker", {
+          at: runtime.now(),
+          owner: lease.owner,
+        });
+    });
+  }
+  private processPendingCommands(scope: WorkerScope) {
+    const { store, storyService, planService } = scope;
+    let command;
+
+    while ((command = store.commands.next()))
+      processControlCommand(
+        store,
+        storyService,
+        planService,
+        this.active,
+        command,
+        this.validation,
+        this.runtime,
+      );
+  }
+  private async reconcileRunningFeatures(scope: WorkerScope) {
+    const { store, storyService } = scope;
+    const features = store.tasks
+      .list()
+      .filter(
+        (task) =>
+          task.splitIntoStories &&
+          task.status === TaskStatus.BLOCKED &&
+          task.reason === TaskReason.STORY_RUNNING,
+      );
+
+    for (const feature of features)
+      await storyService.reconcileFeatureStories(feature.id, this.signal);
+  }
+  // One transaction: mark the task running, record the attempt, the story run
+  // and the boot ownership. Write order is part of the recovery contract.
+  private claimNextQueuedTask(
+    scope: WorkerScope,
+    lease: Lease,
+    bootId: string | null,
+  ) {
+    const { store, storyService } = scope;
+    const { runtime } = this;
+
+    return store.atomic(() => {
+      const next = store.tasks
+        .list()
+        .reverse()
+        .find((task) => task.status === TaskStatus.QUEUED);
+
+      if (!next) return null;
+      const abort = new AbortController();
+      const execution = storyService.getExecution(next.id);
+      const attempt: Attempt = {
+        id: runtime.id(),
+        taskId: next.id,
+        storyId: execution?.activeStoryId ?? next.storyId ?? null,
+        planVersion: next.planVersion,
+        baselineCommit: execution?.baselineCommit ?? next.sourceCommit,
+        stage: next.stage,
+        leaseEpoch: lease.epoch,
+        status: AttemptStatus.RUNNING,
+        output: null,
+        model:
+          applyEffortPolicy(next.models)[next.stage as keyof Task["models"]] ??
+          null,
+        bundleHash: null,
+        threadId: null,
+        turnId: null,
+        fingerprint: null,
+      };
+      const task = store.tasks.update(
+        next.id,
+        next.revision,
+        {
+          status: TaskStatus.RUNNING,
+          repairCount:
+            next.repairCount + (next.stage === PipelineStage.REPAIR ? 1 : 0),
+        },
+        event(EventType.STAGE_STARTED, {
+          attemptId: attempt.id,
+          stage: next.stage,
+          model: attempt.model,
+        }),
+      );
+      store.attempts.put(attempt.id, attempt);
+      const storyRun = findStoryRun(storyService, next, attempt);
+
+      if (
+        storyRun &&
+        !storyRun.childTaskId &&
+        storyRunStages.includes(next.stage)
+      )
+        store.storyRuns.put(storyKey(storyRun), {
+          ...storyRun,
+          state: StoryRunState.RUNNING,
+          baselineCommit: attempt.baselineCommit!,
+          updatedAt: runtime.now(),
+        });
+      store.ownership.put(next.id, {
+        bootId,
+        workerPid: runtime.pid,
+      });
+
+      return { next, task, attempt, abort };
+    });
+  }
+  private startAttempt(
+    scope: WorkerScope,
+    bootId: string | null,
+    claimed: NonNullable<ReturnType<WorkerRuntime["claimNextQueuedTask"]>>,
+  ) {
+    const { next, task, attempt, abort } = claimed;
+    const entry = {
+      taskId: next.id,
+      abort,
+      stop: null as "paused" | "cancelled" | null,
+      promise: Promise.resolve(),
+    };
+    this.active = entry;
+    entry.promise = this.executeAttempt(
+      scope.store,
+      scope.handlers,
+      scope.storyService,
+      bootId,
+      next,
+      attempt,
+      task,
+      entry,
+    );
   }
   private async executeAttempt(
     store: ApplicationStore,
@@ -222,19 +259,19 @@ export class WorkerRuntime {
     entry: ActiveStageAttempt,
   ) {
     try {
-      await executeStageAttempt(
+      await executeStageAttempt({
         store,
         handlers,
         storyService,
         bootId,
-        next,
+        queuedTask: next,
+        runningTask: task,
         attempt,
-        task,
         entry,
-        this.signal,
-        () => this.lost,
-        this.runtime,
-      );
+        signal: this.signal,
+        hasLostLease: () => this.lost,
+        runtime: this.runtime,
+      });
     } finally {
       if (this.active === entry) this.active = null;
     }

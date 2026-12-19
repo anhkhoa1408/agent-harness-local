@@ -3,6 +3,7 @@ import { TaskStatus } from "./constants/task-status";
 import { TaskLimits } from "./constants/task-limits";
 import { DomainErrorCode } from "./constants/domain-error-code";
 import type { Task, NewTask } from "./contracts";
+
 export function initializeTask(input: NewTask, id: string, now: number): Task {
   return {
     ...input,
@@ -29,6 +30,7 @@ export function initializeTask(input: NewTask, id: string, now: number): Task {
     updatedAt: now,
   };
 }
+
 export function assertMutableTaskPatch(patch: Partial<Task>) {
   if (
     patch.featureId !== undefined ||

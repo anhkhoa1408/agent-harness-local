@@ -13,6 +13,7 @@ test("callback proxy forwards live OAuth and explains an expired callback withou
   const proxy = createOAuthProxy(targetPort).listen(0, "127.0.0.1");
   await once(proxy, "listening");
   const url = `http://127.0.0.1:${(proxy.address() as { port: number }).port}/auth/callback?code=private-code&state=expired`;
+
   try {
     const live = await fetch(url);
     expect(live.status).toBe(400);

@@ -10,6 +10,7 @@ export const systemRuntime: RuntimePort = {
   sleep: delay,
   every: (ms, work) => {
     const timer = setInterval(work, ms);
+
     return () => clearInterval(timer);
   },
 };

@@ -14,6 +14,7 @@ test.each([undefined, "0.0.0.0", "docker-oauth"])(
     const host = proxy ? "0.0.0.0" : requestedHost;
     const root = await mkdtemp(join(tmpdir(), "harness-launcher-"));
     let child: ReturnType<typeof spawn> | undefined;
+
     try {
       for (const dir of [
         "node_modules/next/dist/bin",
@@ -96,6 +97,7 @@ test.each([undefined, "0.0.0.0", "docker-oauth"])(
         child.kill("SIGTERM");
         await exit;
       }
+
       await rm(root, { recursive: true, force: true });
     }
   },

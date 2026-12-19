@@ -2,6 +2,7 @@ import { JsonRpc } from "./rpc";
 import type { DelegatedStageInput, AgentEvent, AgentRun } from "./types";
 import { ParentAgentSession } from "./parent-session";
 import { DelegatedStageAttempt } from "./delegated-attempt";
+
 export async function executeDelegatedStage(
   rpc: JsonRpc,
   input: DelegatedStageInput,
@@ -14,6 +15,7 @@ export async function executeDelegatedStage(
     onEvent,
     signal,
   );
+
   return new DelegatedStageAttempt(
     rpc,
     input,

@@ -40,16 +40,16 @@ for (const width of [1440, 390]) {
       exact: true,
     });
     const before = await heading.boundingBox();
-    const dimensions = await list.evaluate((el) => ({
-      height: el.clientHeight,
-      content: el.scrollHeight,
+    const dimensions = await list.evaluate((element) => ({
+      height: element.clientHeight,
+      content: element.scrollHeight,
     }));
     expect(dimensions.height).toBeLessThanOrEqual(width < 1100 ? 350 : 480);
     expect(dimensions.content).toBeGreaterThan(dimensions.height);
     await list.focus();
     await page.keyboard.press("End");
     await expect
-      .poll(() => list.evaluate((el) => el.scrollTop))
+      .poll(() => list.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(0);
     await expect(list.locator("strong").last()).toBeInViewport();
     expect(await heading.boundingBox()).toEqual(before);

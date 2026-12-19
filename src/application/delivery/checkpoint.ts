@@ -1,10 +1,12 @@
-import { ApplicationErrorCode } from "../constants/index";
+import { ApplicationErrorCode, EffectState } from "../constants/index";
+import { commitEffectKey } from "../../domain/utils/record-key";
 import type { Task, Plan } from "../../domain/contracts";
 import type { ApplicationStore } from "../ports";
 import type { ValidationPort } from "../validation";
 import { evidenceExclusions } from "../../domain/evidence";
 import { createDelivery } from "./service";
 import type { DeliveryDependencies, StoryCheckpoint } from "./types";
+
 export async function createStoryCheckpoint(
   store: ApplicationStore,
   io: DeliveryDependencies,
@@ -16,20 +18,18 @@ export async function createStoryCheckpoint(
   const { plan, storyId } = context;
   const prefix = `${task.id}:story:${plan.version}:${storyId}`;
   const head = await io.git.head(task.worktree!);
+
   if (head !== task.sourceCommit) {
     const fingerprint = await io.git.fingerprint(
       task.worktree!,
       evidenceExclusions(plan),
       task.sourceCommit,
     );
-    const effect = store.effects.get(`${prefix}:commit:${fingerprint}`) as {
-      state: string;
-      parent: string;
-      commit?: string;
-    } | null;
-    const known = effect?.state === "confirmed" && effect.commit === head;
+    const effect = store.effects.get(commitEffectKey(prefix, fingerprint));
+    const known =
+      effect?.state === EffectState.CONFIRMED && effect.commit === head;
     const pending =
-      effect?.state === "intent" &&
+      effect?.state === EffectState.INTENT &&
       effect.parent === task.sourceCommit &&
       (await io.git.headParent(task.worktree!)) === effect.parent &&
       (await io.git.headMessage(task.worktree!)) ===
@@ -37,6 +37,7 @@ export async function createStoryCheckpoint(
     if (!known && !pending)
       throw new Error(ApplicationErrorCode.STORY_HEAD_CHANGED);
   }
+
   const delivery = await createDelivery(store, io, validation, {
     plan,
     effectPrefix: prefix,
@@ -67,6 +68,7 @@ export async function createStoryCheckpoint(
     path,
     type: "checkpoint",
   });
+
   return {
     commit: delivery.commit,
     checkpointPath: path,

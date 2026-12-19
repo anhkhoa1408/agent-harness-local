@@ -1,5 +1,6 @@
 import type { ModelInfo } from "@/domain/model-policy";
 import { SelectField } from "./select-field";
+
 export function ModelSelector({
   id,
   value,

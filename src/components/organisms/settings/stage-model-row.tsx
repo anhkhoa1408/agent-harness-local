@@ -1,8 +1,9 @@
 import type { AiStage } from "@/presentation/dto";
 import type { ModelInfo } from "@/domain/model-policy";
-import { stageLabel } from "@/lib/api";
+import { stageLabel } from "@/lib/labels";
 import { FormField } from "@/components/molecules/form-field";
 import { ModelSelector } from "@/components/molecules/model-selector";
+
 export function StageModelRow({
   stage,
   model,
