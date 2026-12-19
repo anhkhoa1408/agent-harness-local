@@ -13,7 +13,16 @@ export function createFixtureAgent(): AgentClient {
     listModels: async () => [
       { id: "fixture-strong", efforts: ["high"], isDefault: false },
       { id: "fixture-medium", efforts: ["medium"], isDefault: false },
-      { id: "gpt-6-luna", efforts: ["medium"], isDefault: false },
+      {
+        id: "gpt-6-astra",
+        efforts: ["low", "medium", "high", "xhigh"],
+        isDefault: false,
+      },
+      {
+        id: "gpt-6-luna",
+        efforts: ["low", "medium", "high", "xhigh"],
+        isDefault: false,
+      },
     ],
     respondToApproval: async () => {},
     interruptTurn: async () => {},
