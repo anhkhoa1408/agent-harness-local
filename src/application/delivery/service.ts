@@ -4,7 +4,11 @@ import {
   pullRequestEffectKey,
   pushEffectKey,
 } from "../../domain/utils/record-key";
-import { ApplicationErrorCode, EffectState } from "../constants/index";
+import {
+  ApplicationErrorCode,
+  EffectState,
+  EventType,
+} from "../constants/index";
 import type { Task, Plan, Repository, Review } from "../../domain/contracts";
 import type { CheckResult } from "../../domain/evidence";
 import { evidenceExclusions } from "../../domain/evidence";
@@ -33,6 +37,21 @@ export function createDelivery(
   validation: ValidationPort,
   options: DeliveryOptions = {},
 ) {
+  function hasSelfReview(task: Task) {
+    if (task.providers?.selfReview) return true;
+    let after = 0;
+
+    for (;;) {
+      const page = store.events.list(task.id, after);
+
+      if (!page.length) return false;
+
+      if (page.some((event) => event.type === EventType.SELF_REVIEW))
+        return true;
+      after = page[page.length - 1].seq;
+    }
+  }
+
   // Checks acceptance, image evidence, branch and scope; returns the files to commit.
   async function verifyDeliverable(
     task: Task,
@@ -252,7 +271,7 @@ export function createDelivery(
     const reportPath = await io.artifacts.report(
       task,
       options.reportName ?? `delivery-v${plan.version}.md`,
-      `${io.branchMarker(task.branch)}\n\n${renderReport(plan, checks, review)}${options.reportAppendix ?? ""}\n\nTarget: ${task.targetBranch}; branch: ${task.branch}; commit: ${head}.\n`,
+      `${io.branchMarker(task.branch)}\n\n${renderReport(plan, checks, review, hasSelfReview(task))}${options.reportAppendix ?? ""}\n\nTarget: ${task.targetBranch}; branch: ${task.branch}; commit: ${head}.\n`,
     );
     store.artifacts.put(`${options.effectPrefix ?? task.id}-delivery`, {
       id: `${options.effectPrefix ?? task.id}-delivery`,

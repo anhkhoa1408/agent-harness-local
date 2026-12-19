@@ -5,6 +5,7 @@ export function renderReport(
   plan: Plan,
   checks: CheckResult[],
   review: Review,
+  selfReview = false,
 ): string {
   return [
     `# ${plan.scope}`,
@@ -20,6 +21,11 @@ export function renderReport(
         `- ${criterion.id}: ${criterion.passed ? "passed" : "failed"} — ${criterion.evidence}`,
     ),
     "## Review",
+    ...(selfReview
+      ? [
+          "> **Cảnh báo:** Review do cùng provider với người viết code, vì không có provider độc lập khả dụng; kết quả review chưa độc lập.",
+        ]
+      : []),
     ...review.findings.map(
       (finding) =>
         `- ${finding.severity}/${finding.status}: ${finding.description} (${finding.path}:${finding.line})`,
