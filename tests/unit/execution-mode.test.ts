@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import {
+  NewTaskSchema,
   TaskSchema,
   ControlCommandSchema,
 } from "../../src/infrastructure/validation/contracts";
@@ -21,4 +22,34 @@ test("old tasks remain manual; modes and feedback command kinds are validated", 
         payload: {},
       }).kind,
     ).toBe(kind);
+});
+
+test("new tasks accept manual and auto execution modes and reject full-access", () => {
+  const {
+    id,
+    stage,
+    status,
+    reason,
+    revision,
+    planVersion,
+    approvedPlanVersion,
+    repairCount,
+    worktree,
+    branch,
+    resumeStage,
+    createdAt,
+    updatedAt,
+    ...newTask
+  } = taskFixture();
+
+  expect(
+    NewTaskSchema.safeParse({ ...newTask, executionMode: "manual" }).success,
+  ).toBe(true);
+  expect(
+    NewTaskSchema.safeParse({ ...newTask, executionMode: "auto" }).success,
+  ).toBe(true);
+  expect(
+    NewTaskSchema.safeParse({ ...newTask, executionMode: "full-access" })
+      .success,
+  ).toBe(false);
 });

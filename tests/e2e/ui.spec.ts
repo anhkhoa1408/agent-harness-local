@@ -14,7 +14,7 @@ test("navigation marks the active workspace page", async ({ page }) => {
   await expect(
     page.getByRole("navigation").getByRole("link", { name: "Model & skills" }),
   ).toHaveCount(0);
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(1);
 });
 
 test("evidence tabs support keyboard navigation and keep draft feedback during polling", async ({

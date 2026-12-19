@@ -65,8 +65,15 @@ test("local bootstrap, CSRF, hostile origins, stale commands and artifact traver
       (await handle(request("settings", "PUT", {}, { "x-harness-csrf": "" })))
         .status,
     ).toBe(403);
-    expect((await handle(request("settings"))).status).toBe(404);
-    expect((await handle(request("settings", "PUT", {}))).status).toBe(404);
+
+    for (const response of [
+      await handle(request("settings")),
+      await handle(request("settings", "PUT", {})),
+    ]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "not_found" });
+    }
+
     const task = store.createTask(taskFixture());
     store.putRecord("attempt", "done-discover", {
       taskId: task.id,
