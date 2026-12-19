@@ -11,6 +11,7 @@ import type {
 } from "../../application/execution-contracts";
 import type { Availability } from "../../domain/provider-policy";
 import { ClaudeCliFlag } from "./constants/claude-cli-flag";
+import { ClaudeEnvironment } from "./constants/claude-environment";
 import { ClaudeErrorCode } from "./constants/claude-error-code";
 import { parseClaudeLine, type ClaudeResultLine } from "./stream";
 
@@ -23,6 +24,7 @@ type SpawnProcess = (
 const unauthenticatedPrefix = "Not logged in";
 const modelRejectedText = "issue with the selected model";
 const modelRejectedStatuses = [404, 429];
+const invalidCommandPattern = /[(),*\n\r]/;
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error;
@@ -77,7 +79,8 @@ export class ClaudeCliClient {
     onEvent: (event: AgentEvent) => void,
     signal: AbortSignal,
   ): Promise<AgentRun> {
-    const child = this.spawnProcess(this.binary, this.buildArguments(input), {
+    const args = this.buildArguments(input);
+    const child = this.spawnProcess(this.binary, args, {
       cwd: input.cwd,
       env: this.environment(),
       stdio: ["ignore", "pipe", "ignore"],
@@ -90,22 +93,26 @@ export class ClaudeCliClient {
     let authFailed = false;
     let finalResult: ClaudeResultLine | null = null;
 
-    lines.on("line", (line) => {
-      for (const item of parseClaudeLine(line)) {
-        if (item.type === "auth_failed") {
-          authFailed = true;
-        } else if (item.type === "result") {
-          finalResult = item;
-        } else {
-          if (item.type === "started") sessionId = item.data.threadId;
-
-          onEvent(item);
-        }
-      }
-    });
-
     try {
       await new Promise<void>((resolve, reject) => {
+        lines.on("line", (line) => {
+          try {
+            for (const item of parseClaudeLine(line)) {
+              if (item.type === "auth_failed") {
+                authFailed = true;
+              } else if (item.type === "result") {
+                finalResult = item;
+              } else {
+                if (item.type === "started") sessionId = item.data.threadId;
+
+                onEvent(item);
+              }
+            }
+          } catch (error) {
+            child.kill();
+            reject(error);
+          }
+        });
         child.once("error", reject);
         child.once("close", () => resolve());
       });
@@ -168,6 +175,16 @@ export class ClaudeCliClient {
       ? ClaudeCliFlag.WRITE_TOOLS
       : ClaudeCliFlag.READ_TOOLS;
 
+    const commands = input.allowedCommands ?? [];
+
+    for (const command of commands) {
+      if (command.trim() === "" || invalidCommandPattern.test(command)) {
+        throw new Error(
+          `${ClaudeErrorCode.INVALID_ALLOWED_COMMAND}: ${command}`,
+        );
+      }
+    }
+
     return [
       ClaudeCliFlag.PRINT,
       input.prompt,
@@ -189,16 +206,24 @@ export class ClaudeCliClient {
       ClaudeCliFlag.STRICT_MCP_CONFIG,
       ClaudeCliFlag.TOOLS,
       tools.join(","),
-      ClaudeCliFlag.ALLOWED_TOOLS,
-      ...(input.allowedCommands ?? []).map((command) => `Bash(${command}:*)`),
+      ...(commands.length > 0
+        ? [
+            ClaudeCliFlag.ALLOWED_TOOLS,
+            ...commands.map((command) => `Bash(${command}:*)`),
+          ]
+        : []),
     ];
   }
 
   private environment(): NodeJS.ProcessEnv {
-    return {
-      HOME: process.env.HOME,
-      PATH: process.env.PATH,
-      NODE_ENV: process.env.NODE_ENV,
-    };
+    const environment: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV };
+
+    for (const key of ClaudeEnvironment.ALLOWED_KEYS) {
+      const value = process.env[key];
+
+      if (value !== undefined) environment[key] = value;
+    }
+
+    return environment;
   }
 }

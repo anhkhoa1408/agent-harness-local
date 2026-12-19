@@ -8,6 +8,30 @@ if (process.env.FAKE_CLAUDE_ARGS_PATH) {
   writeFileSync(process.env.FAKE_CLAUDE_ARGS_PATH, JSON.stringify(argv));
 }
 
+if (process.env.FAKE_CLAUDE_ENV_PATH) {
+  writeFileSync(
+    process.env.FAKE_CLAUDE_ENV_PATH,
+    JSON.stringify(Object.keys(process.env)),
+  );
+}
+
+if (process.env.FAKE_CLAUDE_PID_PATH) {
+  writeFileSync(process.env.FAKE_CLAUDE_PID_PATH, String(process.pid));
+}
+
+const allowedToolsIndex = argv.indexOf("--allowedTools");
+
+if (
+  allowedToolsIndex !== -1 &&
+  (allowedToolsIndex === argv.length - 1 ||
+    argv[allowedToolsIndex + 1].startsWith("--"))
+) {
+  process.stderr.write(
+    "error: option '--allowedTools, --allowed-tools <tools...>' argument missing\n",
+  );
+  process.exit(1);
+}
+
 const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 const sessionId = "session-1";
 const usage = { input_tokens: 8, output_tokens: 163 };
