@@ -13,6 +13,7 @@ import type { Availability } from "../../domain/provider-policy";
 import { ClaudeCliFlag } from "./constants/claude-cli-flag";
 import { ClaudeEnvironment } from "./constants/claude-environment";
 import { ClaudeErrorCode } from "./constants/claude-error-code";
+import { ClaudeLimits } from "./constants/claude-limits";
 import { parseClaudeLine, type ClaudeResultLine } from "./stream";
 
 type SpawnProcess = (
@@ -38,14 +39,19 @@ export class ClaudeCliClient {
   constructor(
     private readonly binary: string,
     private readonly spawnProcess: SpawnProcess = spawn,
+    private readonly authStatusTimeoutMs = ClaudeLimits.AUTH_STATUS_TIMEOUT_MS,
   ) {}
 
+  // A hanging `auth status` (keychain prompt, network) is killed after the
+  // timeout and reported as unavailable; only the caller's abort is rethrown.
   async checkAvailability(signal?: AbortSignal): Promise<Availability> {
+    const deadline = AbortSignal.timeout(this.authStatusTimeoutMs);
+
     try {
       const child = this.spawnProcess(this.binary, ["auth", "status"], {
         env: this.environment(),
         stdio: ["ignore", "pipe", "ignore"],
-        signal,
+        signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       });
       let stdout = "";
 

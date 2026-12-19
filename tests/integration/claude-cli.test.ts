@@ -16,7 +16,11 @@ let argsPath = "";
 let environmentPath = "";
 let pidPath = "";
 
-function clientFor(mode: string, binary = fakeBinary) {
+function clientFor(
+  mode: string,
+  binary = fakeBinary,
+  authStatusTimeoutMs?: number,
+) {
   const spawnProcess = ((command: string, args: string[], options: object) =>
     spawn(command, args, {
       ...options,
@@ -28,7 +32,7 @@ function clientFor(mode: string, binary = fakeBinary) {
       },
     })) as typeof spawn;
 
-  return new ClaudeCliClient(binary, spawnProcess);
+  return new ClaudeCliClient(binary, spawnProcess, authStatusTimeoutMs);
 }
 
 function inputFor(overrides: Partial<DirectTurnInput> = {}): DirectTurnInput {
@@ -187,6 +191,32 @@ describe("ClaudeCliClient", () => {
     await expect(
       clientFor("ok", join(directory, "missing")).checkAvailability(),
     ).resolves.toBe("not_installed");
+  });
+
+  it("reports unavailable and kills the child when auth status hangs past the timeout", async () => {
+    const started = Date.now();
+
+    await expect(
+      clientFor("auth_hang", fakeBinary, 1_000).checkAvailability(),
+    ).resolves.toBe("unavailable");
+    expect(Date.now() - started).toBeLessThan(5_000);
+    await expectProcessExit();
+  });
+
+  it("rethrows when the caller aborts a hanging auth status", async () => {
+    const controller = new AbortController();
+    const pending = clientFor(
+      "auth_hang",
+      fakeBinary,
+      10_000,
+    ).checkAvailability(controller.signal);
+
+    for (let attempt = 0; attempt < 50 && !existsSync(pidPath); attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await expectProcessExit();
   });
 
   it("maps a rejected model to model_unavailable", async () => {

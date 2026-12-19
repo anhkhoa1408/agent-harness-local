@@ -57,6 +57,11 @@ const result = (fields) => ({
   ...fields,
 });
 
+if (argv[0] === "auth" && argv[1] === "status" && mode === "auth_hang") {
+  setInterval(() => {}, 1000);
+  await new Promise(() => {});
+}
+
 if (argv[0] === "auth" && argv[1] === "status") {
   const loggedIn = mode !== "logged_out";
   print({ loggedIn, authMethod: loggedIn ? "claude.ai" : "none" });
