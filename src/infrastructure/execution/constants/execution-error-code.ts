@@ -11,4 +11,5 @@ export class ExecutionErrorCode {
   static readonly UI_EVIDENCE_MISSING = "ui_evidence_missing" as const;
   static readonly UI_EVIDENCE_CHANGED = "ui_evidence_changed" as const;
   static readonly REPORT_TOO_LARGE = "report_too_large" as const;
+  static readonly INTERRUPTED = "interrupted" as const;
 }

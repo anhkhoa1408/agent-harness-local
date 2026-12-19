@@ -11,18 +11,9 @@ import { randomUUID } from "node:crypto";
 import type { CommandSpec } from "../../domain/contracts";
 import type { ProcessResult } from "../../application/verification";
 
-export async function runProcess(
-  command: CommandSpec,
-  root: string,
-  artifacts: string,
-  signal: AbortSignal,
-): Promise<ProcessResult> {
-  const cwd = await contained(root, command.cwd);
-  if (signal.aborted) throw new Error("interrupted");
-  await mkdir(artifacts, { recursive: true });
-  const id = randomUUID();
-  const stdoutPath = join(artifacts, `${id}.stdout.log`);
-  const stderrPath = join(artifacts, `${id}.stderr.log`);
+// Checks get a minimal environment plus the variables the plan names; loader
+// variables that could inject code are refused.
+function commandEnvironment(command: CommandSpec): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -36,11 +27,28 @@ export async function runProcess(
   for (const name of command.envNames) {
     if (/^(NODE_OPTIONS|LD_|DYLD_)/.test(name))
       throw new Error(ExecutionErrorCode.UNSAFE_ENVIRONMENT);
+
     if (process.env[name] !== undefined) env[name] = process.env[name];
   }
 
-  const out = createWriteStream(stdoutPath, { mode: 0o600 });
-  const err = createWriteStream(stderrPath, { mode: 0o600 });
+  return env;
+}
+
+export async function runProcess(
+  command: CommandSpec,
+  root: string,
+  artifacts: string,
+  signal: AbortSignal,
+): Promise<ProcessResult> {
+  const cwd = await contained(root, command.cwd);
+  if (signal.aborted) throw new Error(ExecutionErrorCode.INTERRUPTED);
+  await mkdir(artifacts, { recursive: true });
+  const id = randomUUID();
+  const stdoutPath = join(artifacts, `${id}.stdout.log`);
+  const stderrPath = join(artifacts, `${id}.stderr.log`);
+  const env = commandEnvironment(command);
+  const stdout = createWriteStream(stdoutPath, { mode: 0o600 });
+  const stderr = createWriteStream(stderrPath, { mode: 0o600 });
   const child = spawn(command.executable, command.args, {
     cwd,
     env,
@@ -48,15 +56,16 @@ export async function runProcess(
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  child.stdout.pipe(out);
-  child.stderr.pipe(err);
+  child.stdout.pipe(stdout);
+  child.stderr.pipe(stderr);
   let timedOut = false;
   let killer: NodeJS.Timeout | undefined;
 
-  const kill = (sig: NodeJS.Signals) => {
+  // Signals the whole process group, since checks may spawn grandchildren.
+  const kill = (killSignal: NodeJS.Signals) => {
     if (child.pid)
       try {
-        process.kill(-child.pid, sig);
+        process.kill(-child.pid, killSignal);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
       }
@@ -92,7 +101,7 @@ export async function runProcess(
       () => kill("SIGKILL"),
       ExecutionLimits.PROCESS_KILL_GRACE_MS,
     );
-    await Promise.all([finished(out), finished(err)]);
+    await Promise.all([finished(stdout), finished(stderr)]);
     kill("SIGKILL");
 
     return { ...result, stdoutPath, stderrPath, timedOut };
@@ -100,7 +109,7 @@ export async function runProcess(
     clearTimeout(timer);
     if (killer) clearTimeout(killer);
     signal.removeEventListener("abort", stop);
-    out.end();
-    err.end();
+    stdout.end();
+    stderr.end();
   }
 }
