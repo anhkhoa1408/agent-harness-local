@@ -30,6 +30,7 @@ import { RuntimeRecording } from "./recording";
 import { ApprovalBroker } from "./approval";
 import { composeInstructions, stageEnvelope } from "./packet";
 import { allowedCommands } from "./allowed-commands";
+import { DeniedInputLimit } from "./constants";
 
 type AgentEventScope = {
   taskId: string;
@@ -293,7 +294,7 @@ export class StageAgentExecutor {
       recordRuntime({
         threadId: event.data.threadId,
         turnId: event.data.turnId,
-        parentModel,
+        ...(scope.provider === Provider.CODEX ? { parentModel } : {}),
         state: "running",
       });
       store.events.add(taskId, EventType.AGENT_STARTED, {
@@ -304,9 +305,15 @@ export class StageAgentExecutor {
         ...event.data,
       });
     } else if (event.type === "denied") {
+      const input = JSON.stringify(event.data.input) ?? "";
+      const truncated = input.length > DeniedInputLimit.MAX_CHARACTERS;
+
       store.events.add(taskId, EventType.APPROVAL_AUTO_DECLINED, {
         tool: event.data.tool,
-        input: event.data.input,
+        input: truncated
+          ? input.slice(0, DeniedInputLimit.MAX_CHARACTERS)
+          : input,
+        ...(truncated ? { truncated } : {}),
       });
     }
   }

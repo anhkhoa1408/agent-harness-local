@@ -83,8 +83,13 @@ export class ModelService {
       const catalog = await this.catalog.listModels();
       const info = catalog.find((modelInfo) => modelInfo.id === route.model);
 
-      if (!info?.efforts.includes(route.effort))
+      if (!info)
         throw new Error(`${TaskReason.MODEL_UNAVAILABLE}: ${route.model}`);
+
+      if (!info.efforts.includes(route.effort))
+        throw new Error(
+          `${TaskReason.MODEL_UNAVAILABLE}: ${route.model} does not support effort ${route.effort}`,
+        );
 
       if (
         !catalog.some(

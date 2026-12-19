@@ -33,6 +33,7 @@ function setup(
     catalog?: string[];
     plan?: Plan;
     claudeEvents?: AgentEvent[];
+    efforts?: string[];
   } = {},
 ) {
   const store = createRepositories(openStore(":memory:"));
@@ -124,7 +125,7 @@ function setup(
         listModels: async () =>
           catalog.map((id) => ({
             id,
-            efforts: ["medium", "high"],
+            efforts: options.efforts ?? ["medium", "high"],
             isDefault: false,
           })),
       },
@@ -238,6 +239,18 @@ test("a routed Codex model missing from the catalog fails as model_unavailable",
   expect(context.calls.codex).toHaveLength(0);
 });
 
+test("an unsupported Codex effort names the model and effort", async () => {
+  const context = setup({
+    providers: { mode: "codex_only", selfReview: true },
+    catalog: ["gpt-6-astra"],
+    efforts: ["medium"],
+  });
+
+  await expect(execute(context, "plan")).rejects.toThrow(
+    "model_unavailable: gpt-6-astra does not support effort high",
+  );
+});
+
 test("Claude runs receive command prefixes from the plan checks", async () => {
   const check = planFixture().checks[0]!;
   const context = setup({
@@ -257,8 +270,7 @@ test("Claude runs receive command prefixes from the plan checks", async () => {
 
   expect(context.calls.claude[0]?.allowedCommands).toEqual([
     "npm test",
-    "npx vitest",
-    "node",
+    "npx vitest run",
   ]);
 });
 
@@ -281,7 +293,7 @@ test("denied Claude tool requests become auto declined task events", async () =>
 
   expect(
     events.find((event) => event.type === "approval.auto_declined")?.data,
-  ).toEqual({ tool: "WebFetch", input: { url: "x" } });
+  ).toEqual({ tool: "WebFetch", input: '{"url":"x"}' });
   expect(
     events.find((event) => event.type === "agent.started")?.data,
   ).toMatchObject({ provider: "claude", routeReason: "implement: default" });
@@ -290,7 +302,70 @@ test("denied Claude tool requests become auto declined task events", async () =>
     routeReason: "implement: default",
     state: "stopped",
   });
+  expect(context.store.runtimes.get(context.task.id)?.model).toEqual({
+    model: "sonnet",
+    effort: "medium",
+  });
+  expect(
+    context.store.runtimes.get(context.task.id)?.parentModel,
+  ).toBeUndefined();
 });
+
+test("a denied tool input over the limit is truncated in the event", async () => {
+  const context = setup({
+    providers: { mode: "claude_only", selfReview: true },
+    plan: planFixture(),
+    claudeEvents: [
+      {
+        type: "denied",
+        data: { tool: "Write", input: { content: "x".repeat(5000) } },
+      },
+    ],
+  });
+
+  await execute(context, "implement");
+
+  const data = context.store.events
+    .list(context.task.id, 0)
+    .find((event) => event.type === "approval.auto_declined")?.data as {
+    tool: string;
+    input: string;
+    truncated: boolean;
+  };
+
+  expect(data.tool).toBe("Write");
+  expect(data.truncated).toBe(true);
+  expect(data.input).toHaveLength(2000);
+  expect(data.input).toBe(
+    JSON.stringify({ content: "x".repeat(5000) }).slice(0, 2000),
+  );
+});
+
+test("a verify runtime stage with the review role goes to Codex in split mode", async () => {
+  const context = setup({ providers: { mode: "split", selfReview: false } });
+
+  await execute(context, "review", { runtimeStage: "verify" });
+
+  expect(context.calls.claude).toHaveLength(0);
+  expect(context.calls.codex).toHaveLength(1);
+  expect(context.calls.codex[0]?.delegation.stage).toBe("verify");
+});
+
+test.each([
+  ["claude_only plan stage", { mode: "claude_only", selfReview: true }, "plan"],
+  ["a task without providers", undefined, "review"],
+] as const)(
+  "%s records no self review event",
+  async (_name, providers, stage) => {
+    const context = setup({ providers });
+
+    await execute(context, stage);
+
+    expect(
+      context.store.events.list(context.task.id, 0).map((event) => event.type),
+    ).not.toContain("review.self_review");
+  },
+);
 
 test.each([
   ["model_unavailable: gpt-6-astra", "model_unavailable"],
