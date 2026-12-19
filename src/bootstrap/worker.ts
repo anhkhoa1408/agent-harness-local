@@ -8,6 +8,7 @@ import {
 } from "../infrastructure/persistence/lease";
 import type { Handlers } from "../application/pipeline-contracts";
 import { WorkerRuntime } from "../application/pipeline";
+import type { ProviderResolution } from "../application/providers";
 import { runWorkerEntry } from "../presentation/worker/main";
 import { systemRuntime } from "../infrastructure/runtime/system";
 import { validation } from "../infrastructure/validation/gateway";
@@ -23,6 +24,7 @@ export async function runWorker(
   raw: Store,
   source: Handlers | ((store: Store, lease: Lease) => Handlers),
   signal: AbortSignal,
+  providerResolution?: ProviderResolution,
 ) {
   return runWorkerEntry(
     new WorkerRuntime(
@@ -46,6 +48,7 @@ export async function runWorker(
       systemRuntime,
       validation,
       signal,
+      providerResolution,
     ),
   );
 }

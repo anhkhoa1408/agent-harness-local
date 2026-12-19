@@ -5,6 +5,7 @@ import type { StoryService } from "../stories";
 import type { ApplicationStore } from "../ports";
 import type { RuntimePort } from "../runtime";
 import type { ValidationPort } from "../validation";
+import type { ProviderResolutionResult } from "../providers";
 import type { ControlCommand } from "../../domain/contracts";
 import type { ActiveStageAttempt } from "../pipeline-contracts";
 import { processTaskControl } from "./task-control";
@@ -18,6 +19,7 @@ export function processControlCommand(
   controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
+  providerResolution?: ProviderResolutionResult,
 ) {
   try {
     const task = store.tasks.get(controlCommand.taskId);
@@ -44,6 +46,7 @@ export function processControlCommand(
         controlCommand,
         validation,
         runtime,
+        providerResolution,
       );
     } else if (
       controlCommand.kind === "approve" ||

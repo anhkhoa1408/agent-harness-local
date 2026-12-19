@@ -15,8 +15,10 @@ export class EventType {
   static readonly PLAN_CREATED = "plan.created" as const;
   static readonly PLAN_INVALIDATED = "plan.invalidated" as const;
   static readonly PLAN_REVISION_REQUESTED = "plan.revision_requested" as const;
+  static readonly PROVIDER_RESOLVED = "provider.resolved" as const;
   static readonly RECOVERY_REQUIRED = "recovery.required" as const;
   static readonly RECOVERY_STOPPED = "recovery.stopped" as const;
+  static readonly SELF_REVIEW = "review.self_review" as const;
   static readonly STAGE_COMPLETED = "stage.completed" as const;
   static readonly STAGE_STARTED = "stage.started" as const;
   static readonly STAGE_STOPPED = "stage.stopped" as const;

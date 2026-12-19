@@ -4,6 +4,10 @@ import { runWorker } from "./worker";
 import { createHandlers } from "./stages";
 import { connectCodex } from "../infrastructure/codex/client";
 import type { AgentClient } from "../infrastructure/codex/types";
+import { CodexLogin } from "../infrastructure/codex/login";
+import { ClaudeCliClient } from "../infrastructure/claude/client";
+import { CliProviderAvailability } from "../infrastructure/providers/availability";
+import { ProviderResolution } from "../application/providers";
 
 export async function startWorker() {
   const data = resolve(process.env.HARNESS_DATA_DIR ?? ".harness");
@@ -38,11 +42,24 @@ export async function startWorker() {
     },
   };
 
+  const providerResolution = new ProviderResolution(
+    process.env.HARNESS_TEST_MODE === "1"
+      ? {
+          check: async (provider) =>
+            provider === "codex" ? "ready" : "not_installed",
+        }
+      : new CliProviderAvailability(
+          new ClaudeCliClient(process.env.CLAUDE_BIN ?? "claude"),
+          new CodexLogin(),
+        ),
+  );
+
   try {
     await runWorker(
       store,
       (currentStore) => createHandlers(currentStore, client, data),
       abort.signal,
+      providerResolution,
     );
   } finally {
     await client.close();

@@ -13,6 +13,7 @@ import type { ApplicationStore } from "../ports";
 import type { RuntimePort, Lease } from "../runtime";
 import type { ValidationPort } from "../validation";
 import type { PlanService } from "../planning";
+import type { ProviderResolution } from "../providers";
 import { StoryService, storyKey } from "../stories";
 
 import { applyEffortPolicy } from "../../domain/model-policy";
@@ -53,6 +54,7 @@ export class WorkerRuntime {
     private readonly runtime: RuntimePort,
     private readonly validation: ValidationPort,
     private readonly signal: AbortSignal,
+    private readonly providerResolution?: ProviderResolution,
   ) {}
   async run() {
     const { runtime, signal } = this;
@@ -74,7 +76,7 @@ export class WorkerRuntime {
 
     try {
       while (!signal.aborted && !this.lost) {
-        this.processPendingCommands(scope);
+        await this.processPendingCommands(scope);
 
         if (signal.aborted) break;
         await this.reconcileRunningFeatures(scope);
@@ -122,11 +124,18 @@ export class WorkerRuntime {
         });
     });
   }
-  private processPendingCommands(scope: WorkerScope) {
+  private async processPendingCommands(scope: WorkerScope) {
     const { store, storyService, planService } = scope;
     let command;
 
-    while ((command = store.commands.next()))
+    while ((command = store.commands.next())) {
+      // Availability checks are async: finish them before any SQLite write.
+      const providerResolution =
+        this.providerResolution &&
+        (command.kind === "start" || command.kind === "resume")
+          ? await this.providerResolution.resolve(this.signal)
+          : undefined;
+
       processControlCommand(
         store,
         storyService,
@@ -135,7 +144,9 @@ export class WorkerRuntime {
         command,
         this.validation,
         this.runtime,
+        providerResolution,
       );
+    }
   }
   private async reconcileRunningFeatures(scope: WorkerScope) {
     const { store, storyService } = scope;

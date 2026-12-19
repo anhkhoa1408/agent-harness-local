@@ -1,6 +1,7 @@
 import { PipelineStage } from "./constants/pipeline-stage";
 import { Provider, type ProviderId } from "./constants/provider";
-import type { Stage } from "./contracts";
+
+type Stage = (typeof PipelineStage.ALL)[number];
 
 export type Availability =
   "ready" | "unauthenticated" | "not_installed" | "unavailable";

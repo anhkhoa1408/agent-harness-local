@@ -1,5 +1,9 @@
 import { StoryMode } from "../../domain/constants/story-mode";
-import { ApplicationErrorCode, EventType } from "../constants/index";
+import {
+  ApplicationErrorCode,
+  EventType,
+  ProviderLoginHint,
+} from "../constants/index";
 import { TaskStatus } from "../../domain/constants/task-status";
 import { DomainErrorCode } from "../../domain/constants/domain-error-code";
 import type { StoryService } from "../stories";
@@ -7,6 +11,7 @@ import type { Task, ControlCommand } from "../../domain/contracts";
 import type { ApplicationStore } from "../ports";
 import type { RuntimePort } from "../runtime";
 import type { ValidationPort } from "../validation";
+import type { ProviderResolutionResult } from "../providers";
 import { workerEvent as event } from "./events";
 import { TaskReason } from "../../domain/constants/task-reason";
 import { StoryRunState } from "../../domain/constants/story-run-state";
@@ -22,6 +27,7 @@ export function processTaskControl(
   controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
+  providerResolution?: ProviderResolutionResult,
 ) {
   if (controlCommand.kind === "pause" || controlCommand.kind === "cancel") {
     for (const run of storyService
@@ -160,7 +166,9 @@ export function processTaskControl(
         { status: TaskStatus.BLOCKED, reason: TaskReason.STORY_RUNNING },
         event(EventType.TASK_RESUMED),
       );
-    } else
+    } else if (providerResolution)
+      applyProviderResolution(store, task, providerResolution);
+    else
       store.tasks.update(
         task.id,
         task.revision,
@@ -168,4 +176,40 @@ export function processTaskControl(
         event(EventType.TASK_RESUMED),
       );
   }
+}
+
+function applyProviderResolution(
+  store: ApplicationStore,
+  task: Task,
+  { assignment, availability }: ProviderResolutionResult,
+) {
+  const data = {
+    assignment,
+    availability,
+    loginHints: {
+      claude: ProviderLoginHint.CLAUDE,
+      codex: ProviderLoginHint.CODEX,
+    },
+  };
+
+  store.atomic(() => {
+    if (!assignment) {
+      store.tasks.update(
+        task.id,
+        task.revision,
+        { status: TaskStatus.BLOCKED, reason: TaskReason.PROVIDER_UNAVAILABLE },
+        event(EventType.PROVIDER_RESOLVED, data),
+      );
+
+      return;
+    }
+
+    store.tasks.update(
+      task.id,
+      task.revision,
+      { status: TaskStatus.QUEUED, reason: null, providers: assignment },
+      event(EventType.TASK_RESUMED),
+    );
+    store.events.add(task.id, EventType.PROVIDER_RESOLVED, data);
+  });
 }

@@ -1,6 +1,7 @@
 import { ExecutionMode as ExecutionModeValue } from "./constants/execution-mode";
 import { PipelineStage } from "./constants/pipeline-stage";
 import { TaskStatus } from "./constants/task-status";
+import type { ProviderAssignment } from "./provider-policy";
 import type { StoryMode } from "./constants/story-mode";
 export const stages = PipelineStage.ALL;
 
@@ -29,6 +30,7 @@ export type Task = NewTask & {
   worktree: string | null;
   branch: string;
   resumeStage: Stage | null;
+  providers?: ProviderAssignment;
   createdAt: number;
   updatedAt: number;
 };
