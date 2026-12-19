@@ -500,10 +500,15 @@ const args = [
   JSON.stringify(input.outputSchema),
   ClaudeCliFlag.PERMISSION_MODE, // "--permission-mode"
   input.write ? "acceptEdits" : "plan", // valid: acceptEdits, auto, bypassPermissions, manual, dontAsk, plan
-  ClaudeCliFlag.ALLOWED_TOOLS, // "--allowedTools", variadic: keep it LAST so it cannot swallow other args
+  ClaudeCliFlag.SETTING_SOURCES, // "--setting-sources", value "" : ignore user settings and hooks
+  "",
+  ClaudeCliFlag.STRICT_MCP_CONFIG, // "--strict-mcp-config" : no user MCP servers
+  ClaudeCliFlag.TOOLS, // "--tools" : restricts which built-in tools exist
   (input.write ? ClaudeCliFlag.WRITE_TOOLS : ClaudeCliFlag.READ_TOOLS).join(
     ",",
   ),
+  ClaudeCliFlag.ALLOWED_TOOLS, // "--allowedTools", variadic: keep it LAST so it cannot swallow other args
+  ...(input.allowedCommands ?? []).map((command) => `Bash(${command}:*)`),
 ];
 ```
 
@@ -512,7 +517,11 @@ Notes from Task 0:
 - Do NOT pass `--max-turns` (not in `--help`; a structured-output run needs about 4 turns and exits 1 with `subtype: "error_max_turns"` when the limit is hit). Use `--max-budget-usd` if a cap is needed.
 - Structured output arrives in the final `result` line as `structured_output` (object); `result` is the same JSON as a string. The synthetic `StructuredOutput` tool_use/tool_result lines must not be emitted as tool events.
 - Exit code is 0 when `result.is_error === false`, 1 otherwise. `subtype` stays `"success"` on API/auth errors, so check `is_error`.
-- `READ_TOOLS = ["Read", "Glob", "Grep"]` (verified in `plan` mode); `WRITE_TOOLS` additionally includes `Edit`, `Write`, `Bash` as needed.
+- `READ_TOOLS = ["Read", "Glob", "Grep"]`; `WRITE_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]`. `--allowedTools` only pre-approves; `--tools` is what restricts (verification doc section 7). Without `--tools`, Bash runs even when not allowed.
+- `DirectTurnInput` gains optional `allowedCommands?: string[]` (command prefixes such as `npm test`, taken from the approved plan's test-plan commands in Task 5). Each becomes `Bash(<prefix>:*)`. No entries means every non-read-only Bash command is denied. Read-only shell commands stay allowed (CLI default).
+- Denials: for every entry of `result.permission_denials`, emit a `{ type: "denied", data: { tool: tool_name, input: tool_input } }` event. The executor (Task 5) records each as `approval.auto_declined`. The CLI also returns `tool_result` `This command requires approval` with `is_error: true` to the model.
+- Add `denied` to the `AgentEvent` union in `src/application/execution-contracts.ts` as part of this task.
+- Isolated runs cost about 0.034 USD; default-settings runs cost 0.11 to 0.20 USD.
 
 Process is spawned with `cwd: input.cwd`, `signal` forwarded, stdin closed. Do not pass environment variables containing tokens; inherit `HOME` only so the CLI finds its own login.
 
@@ -528,7 +537,8 @@ Error mapping (`ClaudeErrorCode`):
 - [ ] **Step 1: Write fake binary** `tests/support/fake-claude.mjs`. It reads `FAKE_CLAUDE_MODE` (`ok`, `logged_out`, `bad_model`, `bad_output`) and prints the stream-json lines recorded in Task 0 (`system/init` with `session_id: "session-1"`, one `assistant` text content block, final `result` with `is_error: false`, `structured_output: { summary: "done" }`, `usage`). `logged_out` prints the auth-failure lines and exits 1; `auth status` mode prints `{"loggedIn":false}` and exits 1. It also writes the received argv as JSON to `FAKE_CLAUDE_ARGS_PATH`.
 - [ ] **Step 2: Write failing tests** in `tests/integration/claude-cli.test.ts`:
   - `ok` mode: `runDirectTurn` returns `{ threadId: "session-1", result: { summary: "done" } }` and emits `started`, `message`, `completed` events in order.
-  - argv contains `--model opus`, the effort, `--json-schema` with the schema, and `acceptEdits` only when `write: true`.
+  - argv contains `--model opus`, the effort, `--json-schema` with the schema, `--setting-sources ""`, `--strict-mcp-config`, `--tools`, and `acceptEdits` only when `write: true`. `Bash` is in `--tools` only when `write: true`; each `allowedCommands` entry becomes `Bash(<entry>:*)` after `--allowedTools`.
+  - `denied` mode of the fake binary prints a `result` with one `permission_denials` entry: the client emits one `denied` event.
   - `logged_out` mode: `checkAvailability()` returns `"unauthenticated"`; `runDirectTurn` rejects with `provider_unavailable`.
   - missing binary path: `checkAvailability()` returns `"not_installed"`.
   - `bad_model`: rejects with `model_unavailable: opus`.
@@ -595,7 +605,7 @@ Behavior:
 2. Build `RouteInput` from the approved plan (area count = plan change areas, criteria count, dependencies, migration flag), current diff size (review only), `task.repairCount`, replan flag. Read the field names in `src/domain/contracts.ts` `Plan`; if a flag (migration, security) has no plan field, pass `false` and note it in the commit message.
 3. Codex: validate model against `catalog.listModels()` as today; unavailable → throw `model_unavailable: <model>`. Claude: no catalog; the CLI rejects unknown models (Task 3 error).
 4. Codex path: unchanged `runDelegatedStage`, still requires `run.child`.
-5. Claude path: `claude.runDirectTurn({ ...input, delegation: undefined })`; no child requirement; no parent record. Approval requests do not occur (decision A).
+5. Claude path: `claude.runDirectTurn({ ...input, delegation: undefined })`; no child requirement; no parent record. Approval requests do not occur (decision A). Set `allowedCommands` from the approved plan's test-plan check commands (command prefix only, for example `npm test`). Record each `denied` agent event as `approval.auto_declined`.
 6. Record `provider` and `routeReason` in the runtime record and the `agent.started` event.
 7. When `stage === review` and `task.providers.selfReview`, add `review.self_review` event before running.
 
