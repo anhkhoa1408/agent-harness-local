@@ -30,7 +30,7 @@ const reasonHelp: { matches: (reason: string) => boolean; text: string }[] = [
   },
   {
     matches: (reason) => reason === "model_unavailable",
-    text: "Model được chọn cho stage này không khả dụng trên tài khoản hiện tại. Đổi tài khoản hoặc cấu hình model rồi bấm Tiếp tục.",
+    text: "Model do router chọn cho stage này không khả dụng trên tài khoản hiện tại. Đăng nhập tài khoản có quyền dùng model đó (`claude` hoặc `codex login`) rồi bấm Tiếp tục.",
   },
   {
     matches: (reason) => reason.includes("model_"),
