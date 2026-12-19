@@ -75,6 +75,27 @@ export class AllowedCommandPolicy {
     "black",
     "rubocop",
   ];
+  // Package managers and the subcommands that install an approved plan dependency.
+  static readonly DEPENDENCY_INSTALLERS: Readonly<
+    Record<string, readonly string[]>
+  > = {
+    npm: ["install", "i", "add"],
+    pnpm: ["install", "i", "add"],
+    yarn: ["install", "add"],
+    pip: ["install"],
+    pip3: ["install"],
+    cargo: ["add"],
+    bundle: ["add"],
+    composer: ["require"],
+  };
+  static readonly DEPENDENCY_FLAGS: readonly string[] = [
+    "-D",
+    "--save-dev",
+    "-E",
+    "--save-exact",
+    "--dev",
+  ];
+  static readonly DEPENDENCY_TOKEN = /^[A-Za-z0-9@._/:=~^+-]+$/;
   static readonly SCRIPT_RUNNERS: readonly string[] = ["run", "run-script"];
   static readonly MAX_PREFIX_TOKENS = 3;
   static readonly INVALID_ENTRY = /[(),*\n\r]/;

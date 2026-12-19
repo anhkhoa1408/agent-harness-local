@@ -63,6 +63,24 @@ export function allowedCommandPrefix(
     : null;
 }
 
+// An approved plan dependency like "npm install -D vitest" earns an exact grant;
+// anything not shaped like a plain package install (extra flags, shell syntax) earns none.
+export function dependencyCommand(dependency: string): string | null {
+  const tokens = dependency.trim().split(/\s+/);
+  const [executable, subcommand, ...rest] = tokens;
+  const subcommands = AllowedCommandPolicy.DEPENDENCY_INSTALLERS[executable];
+
+  if (!subcommands?.includes(subcommand ?? "")) return null;
+
+  const valid = rest.every((token) =>
+    token.startsWith("-")
+      ? AllowedCommandPolicy.DEPENDENCY_FLAGS.includes(token)
+      : AllowedCommandPolicy.DEPENDENCY_TOKEN.test(token),
+  );
+
+  return valid && rest.length > 0 ? tokens.join(" ") : null;
+}
+
 // Entries the Claude client would reject are skipped instead of failing the run.
 export function allowedCommands(plan: Plan | null): string[] {
   const prefixes = new Set<string>();
@@ -71,6 +89,12 @@ export function allowedCommands(plan: Plan | null): string[] {
     const prefix = allowedCommandPrefix(check.executable, check.args);
 
     if (prefix) prefixes.add(prefix);
+  }
+
+  for (const dependency of plan?.dependencies ?? []) {
+    const command = dependencyCommand(dependency);
+
+    if (command) prefixes.add(command);
   }
 
   return [...prefixes];
