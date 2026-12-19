@@ -19,11 +19,24 @@ export class ProviderResolution {
 
   async resolve(signal?: AbortSignal): Promise<ProviderResolutionResult> {
     const [claude, codex] = await Promise.all([
-      this.port.check(Provider.CLAUDE, signal),
-      this.port.check(Provider.CODEX, signal),
+      this.checkOrUnavailable(Provider.CLAUDE, signal),
+      this.checkOrUnavailable(Provider.CODEX, signal),
     ]);
     const availability = { claude, codex };
 
     return { assignment: resolveProviders(availability), availability };
+  }
+
+  private async checkOrUnavailable(
+    provider: ProviderId,
+    signal?: AbortSignal,
+  ): Promise<Availability> {
+    try {
+      return await this.port.check(provider, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+
+      return "unavailable";
+    }
   }
 }

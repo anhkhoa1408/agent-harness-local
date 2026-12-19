@@ -10,14 +10,15 @@ import { openStore } from "../../src/infrastructure/persistence/store";
 import { createRepositories } from "../../src/infrastructure/persistence/repositories";
 import { systemRuntime } from "../../src/infrastructure/runtime/system";
 import { validation } from "../../src/infrastructure/validation/gateway";
+import { TaskSchema } from "../../src/infrastructure/validation/contracts";
 import { gitText } from "../../src/infrastructure/repositories/git";
 import { fingerprintWorktree } from "../../src/infrastructure/repositories/fingerprint";
 import type { LoginState } from "../../src/application/system";
 import type { Availability } from "../../src/domain/provider-policy";
-import type { ProviderId } from "../../src/domain/constants/provider";
+import { Provider, type ProviderId } from "../../src/domain/constants/provider";
 import type { ControlCommand, Task } from "../../src/domain/contracts";
 import { PlanService, StoryService } from "../support/services";
-import { taskFixture } from "../support/task-fixture";
+import { planFixture, taskFixture } from "../support/task-fixture";
 
 function fakePort(
   availability: Record<ProviderId, Availability>,
@@ -60,7 +61,7 @@ function fixture(patch: Partial<Task> = {}) {
 
   async function execute(
     kind: "start" | "resume",
-    availability: Record<ProviderId, Availability>,
+    port: ProviderAvailabilityPort,
   ) {
     const command: ControlCommand = {
       id: `command-${++sequence}`,
@@ -71,9 +72,7 @@ function fixture(patch: Partial<Task> = {}) {
     };
     store.enqueue(command);
     store.nextCommand();
-    const resolved = await new ProviderResolution(
-      fakePort(availability),
-    ).resolve();
+    const resolved = await new ProviderResolution(port).resolve();
     const after = store.events(task.id, 0).at(-1)!.seq;
     processControlCommand(
       data,
@@ -94,7 +93,33 @@ function fixture(patch: Partial<Task> = {}) {
     };
   }
 
-  return { store, task, execute };
+  function executeWithoutResolution(
+    kind: ControlCommand["kind"],
+    payload: unknown = {},
+  ) {
+    const command: ControlCommand = {
+      id: `command-${++sequence}`,
+      taskId: task.id,
+      kind,
+      expectedRevision: store.getTask(task.id).revision,
+      payload,
+    };
+    store.enqueue(command);
+    store.nextCommand();
+    processControlCommand(
+      data,
+      stories,
+      plans,
+      null,
+      command,
+      validation,
+      systemRuntime,
+    );
+
+    return store.getTask(task.id);
+  }
+
+  return { store, task, execute, executeWithoutResolution };
 }
 
 test("resolution picks split when both providers are ready", async () => {
@@ -108,7 +133,7 @@ test("resolution picks split when both providers are ready", async () => {
 
 test("start with no provider ready blocks the task with login hints", async () => {
   const { execute } = fixture();
-  const result = await execute("start", noneReady);
+  const result = await execute("start", fakePort(noneReady));
 
   expect(result.task).toMatchObject({
     status: "blocked",
@@ -129,10 +154,10 @@ test("start with no provider ready blocks the task with login hints", async () =
 
 test("start with one provider ready saves providers and the event with the status change", async () => {
   const { execute } = fixture();
-  const result = await execute("start", {
-    claude: "not_installed",
-    codex: "ready",
-  });
+  const result = await execute(
+    "start",
+    fakePort({ claude: "not_installed", codex: "ready" }),
+  );
 
   expect(result.task).toMatchObject({
     status: "queued",
@@ -152,16 +177,113 @@ test("resume re-runs resolution and upgrades claude_only to split", async () => 
   const { execute } = fixture({
     providers: { mode: "claude_only", selfReview: true },
   });
-  const result = await execute("resume", bothReady);
+  const result = await execute("resume", fakePort(bothReady));
 
   expect(result.task.providers).toEqual({ mode: "split", selfReview: false });
   expect(result.task.status).toBe("queued");
 });
 
-test("task without providers still loads and resume without resolution keeps it unchanged", () => {
-  const { store, task } = fixture();
+test("resume without a resolved assignment queues the task and keeps providers unchanged", () => {
+  const providers = { mode: "claude_only", selfReview: true } as const;
+  const { executeWithoutResolution } = fixture({ providers });
+  const task = executeWithoutResolution("resume");
 
-  expect(store.getTask(task.id).providers).toBeUndefined();
+  expect(task.status).toBe("queued");
+  expect(task.providers).toEqual(providers);
+});
+
+test("answer and approve leave task providers untouched", () => {
+  const providers = { mode: "codex_only", selfReview: true } as const;
+  const answering = fixture({ status: "waiting_input", providers });
+  const answered = answering.executeWithoutResolution("answer", {
+    answer: "Use the existing flow",
+  });
+
+  expect(answered.status).toBe("queued");
+  expect(answered.providers).toEqual(providers);
+
+  const approving = fixture({
+    stage: "plan",
+    status: "waiting_approval",
+    planVersion: 1,
+    providers,
+  });
+  approving.store.putRecord("plan", `${approving.task.id}:1`, {
+    ...planFixture({ taskId: approving.task.id }),
+  });
+  const approved = approving.executeWithoutResolution("approve", {
+    version: 1,
+  });
+
+  expect(approved.approvedPlanVersion).toBe(1);
+  expect(approved.providers).toEqual(providers);
+});
+
+test("one rejecting availability check is recorded as unavailable and the other provider is used", async () => {
+  const resolution = new ProviderResolution({
+    async check(provider) {
+      if (provider === Provider.CLAUDE) throw new Error("spawn failed");
+
+      return "ready";
+    },
+  });
+
+  expect(await resolution.resolve()).toEqual({
+    assignment: { mode: "codex_only", selfReview: true },
+    availability: { claude: "unavailable", codex: "ready" },
+  });
+});
+
+test("both availability checks rejecting blocks the task with provider_unavailable", async () => {
+  const { execute } = fixture();
+  const result = await execute("start", {
+    async check() {
+      throw new Error("spawn failed");
+    },
+  });
+
+  expect(result.task).toMatchObject({
+    status: "blocked",
+    reason: "provider_unavailable",
+  });
+  expect(result.events[0]!.data).toMatchObject({
+    assignment: null,
+    availability: { claude: "unavailable", codex: "unavailable" },
+  });
+});
+
+test("an availability rejection is rethrown when the worker signal is aborted", async () => {
+  const stop = new AbortController();
+  const resolution = new ProviderResolution({
+    async check() {
+      stop.abort();
+      throw new Error("aborted");
+    },
+  });
+
+  await expect(resolution.resolve(stop.signal)).rejects.toThrow("aborted");
+});
+
+test("task schema accepts a task without providers", () => {
+  const parsed = TaskSchema.parse(taskFixture());
+
+  expect(parsed.providers).toBeUndefined();
+});
+
+test("task schema accepts a valid providers assignment", () => {
+  const providers = { mode: "split", selfReview: false } as const;
+
+  expect(TaskSchema.parse(taskFixture({ providers })).providers).toEqual(
+    providers,
+  );
+});
+
+test("task schema rejects an unknown providers mode", () => {
+  const providers = { mode: "bogus", selfReview: false };
+
+  expect(TaskSchema.safeParse({ ...taskFixture(), providers }).success).toBe(
+    false,
+  );
 });
 
 test("codex login status maps to availability", async () => {
@@ -173,6 +295,7 @@ test("codex login status maps to availability", async () => {
 
   expect(await map("authenticated")).toBe("ready");
   expect(await map("signed_out")).toBe("unauthenticated");
+  expect(await map("starting")).toBe("unauthenticated");
   expect(await map("waiting")).toBe("unauthenticated");
   expect(await map("unavailable")).toBe("not_installed");
   expect(await map("error")).toBe("unavailable");

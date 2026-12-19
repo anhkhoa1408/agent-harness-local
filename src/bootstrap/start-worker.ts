@@ -7,6 +7,8 @@ import type { AgentClient } from "../infrastructure/codex/types";
 import { CodexLogin } from "../infrastructure/codex/login";
 import { ClaudeCliClient } from "../infrastructure/claude/client";
 import { CliProviderAvailability } from "../infrastructure/providers/availability";
+import { FixedProviderAvailability } from "../infrastructure/providers/fixed-availability";
+import { Provider } from "../domain/constants/provider";
 import { ProviderResolution } from "../application/providers";
 
 export async function startWorker() {
@@ -44,10 +46,10 @@ export async function startWorker() {
 
   const providerResolution = new ProviderResolution(
     process.env.HARNESS_TEST_MODE === "1"
-      ? {
-          check: async (provider) =>
-            provider === "codex" ? "ready" : "not_installed",
-        }
+      ? new FixedProviderAvailability({
+          [Provider.CLAUDE]: "not_installed",
+          [Provider.CODEX]: "ready",
+        })
       : new CliProviderAvailability(
           new ClaudeCliClient(process.env.CLAUDE_BIN ?? "claude"),
           new CodexLogin(),
