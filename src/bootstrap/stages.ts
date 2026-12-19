@@ -32,7 +32,7 @@ export function createHandlers(
       base,
       client,
       claude,
-      new ModelService({ get: () => null, put: () => {} }, client),
+      new ModelService(client),
       contextIO,
       packetIO,
       systemRuntime,

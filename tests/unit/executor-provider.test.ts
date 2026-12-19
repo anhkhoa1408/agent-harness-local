@@ -119,17 +119,14 @@ function setup(
     },
     codex,
     claude,
-    new ModelService(
-      { get: () => null, put: () => {} },
-      {
-        listModels: async () =>
-          catalog.map((id) => ({
-            id,
-            efforts: options.efforts ?? ["medium", "high"],
-            isDefault: false,
-          })),
-      },
-    ),
+    new ModelService({
+      listModels: async () =>
+        catalog.map((id) => ({
+          id,
+          efforts: options.efforts ?? ["medium", "high"],
+          isDefault: false,
+        })),
+    }),
     {
       sourceSnapshot: async () => {
         throw new Error("unexpected");

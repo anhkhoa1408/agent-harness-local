@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { selectOption } from "../support/select";
-import { createTask, saveSettings } from "../support/e2e-ui";
+import { createTask } from "../support/e2e-ui";
 
 test("comment on a step, request a new version and approve it in auto mode", async ({
   page,
@@ -50,24 +50,16 @@ test("comment on a step, request a new version and approve it in auto mode", asy
   ).toBeVisible({ timeout: 30000 });
 });
 
-test("default execution mode is saved in Settings and inherited by new tasks", async ({
+test("execution mode chosen on the task form is applied to the new task", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  await page.getByRole("link", { name: "Model & skills", exact: true }).click();
-  await expect(page.getByLabel("Chế độ mặc định")).toBeVisible();
-  await selectOption(page, "Chế độ mặc định", "Auto sau khi duyệt Plan");
-  await saveSettings(page);
   await createTask(page, {
-    title: "Inherited auto",
-    requirement: "auto default",
+    title: "Form auto",
+    requirement: "auto from form",
+    executionMode: "auto",
   });
   await expect(
     page.getByLabel("Chế độ thực thi", { exact: true }),
   ).toContainText("Auto sau khi duyệt Plan");
   await page.getByRole("button", { name: "Hủy task" }).click();
-  await page.goto("/settings");
-  await selectOption(page, "Chế độ mặc định", "Duyệt quyền khi cần");
-  await saveSettings(page);
 });

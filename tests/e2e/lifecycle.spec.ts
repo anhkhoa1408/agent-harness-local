@@ -1,38 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { selectOption } from "../support/select";
 import { createTempRepo } from "../support/temp-repo";
-import { createTask, saveSettings } from "../support/e2e-ui";
-test("unavailable model is rejected; stale skill roots cannot override bundled context", async ({
-  page,
-}) => {
+import { createTask } from "../support/e2e-ui";
+test("bundled skills let a new task reach plan approval", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  const settings = await (await page.request.get("/api/settings")).json(),
-    session = await (await page.request.get("/api/session")).json();
-  const headers = {
-    origin: "http://127.0.0.1:3100",
-    "x-harness-csrf": session.csrf,
-  };
-  const invalid = await page.request.put("/api/settings", {
-    headers,
-    data: {
-      ...settings,
-      models: {
-        ...settings.models,
-        plan: { model: "missing-model", effort: "high" },
-      },
-    },
-  });
-  expect(invalid.status()).toBe(400);
-  await page.request.put("/api/settings", {
-    headers,
-    data: {
-      ...settings,
-      skillRoots: { ...settings.skillRoots, superpowers: "/missing-skills" },
-    },
-  });
-  const portable = await (await page.request.get("/api/settings")).json();
-  expect(portable).not.toHaveProperty("skillRoots");
   await create(page, "bundled-skills");
   await expect(page.getByRole("button", { name: "Duyệt plan" })).toBeVisible();
   const pipeline = page.getByRole("list", { name: "Tiến độ pipeline" });
@@ -186,35 +158,6 @@ test("new plan requires fresh approval; quota never silently switches model", as
   await page.getByRole("button", { name: "Hủy task" }).click();
 });
 
-test("settings hide catalog hint and effort badges, preserving models on save", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  await page.getByRole("link", { name: "Model & skills", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Agent theo stage", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Skill roots", exact: true }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
-  await expect(page.getByText(/Catalog từ Codex local/)).toHaveCount(0);
-  await expect(page.getByText("Effort high", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Effort medium", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: /Effort/ })).toHaveCount(0);
-  await expect(
-    page.getByRole("combobox", { name: "Model plan", exact: true }),
-  ).toContainText("fixture-strong");
-  await expect(
-    page.getByRole("combobox", { name: "Model review", exact: true }),
-  ).toContainText("fixture-medium");
-  await saveSettings(page);
-  const settings = await (await page.request.get("/api/settings")).json();
-  expect(settings.models.plan.effort).toBe("high");
-  expect(settings.models.review.effort).toBe("medium");
-});
-
 test("pipeline circles track pause, completion and skipped repair on dashboard and detail", async ({
   page,
 }) => {
@@ -309,25 +252,4 @@ test("repository registration reports errors and selects the registered reposito
   } finally {
     await repo.dispose();
   }
-});
-
-test("model settings report save errors without losing stage selections", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(page.getByText("Worker sẵn sàng")).toBeVisible();
-  await page.getByRole("link", { name: "Model & skills", exact: true }).click();
-  await expect(
-    page.getByRole("combobox", { name: "Model plan", exact: true }),
-  ).toContainText("fixture-strong");
-  await selectOption(page, "Model plan", "fixture-medium");
-  await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "effort_unavailable",
-  );
-  await expect(
-    page.getByRole("combobox", { name: "Model plan", exact: true }),
-  ).toContainText("fixture-medium");
-  const settings = await (await page.request.get("/api/settings")).json();
-  expect(settings.models.plan.model).toBe("fixture-strong");
 });

@@ -12,14 +12,12 @@ export function NewTaskForm({
   onRepoChange,
   onSubmit,
   busy,
-  configured,
 }: {
   repos: Repository[];
   repoId: string;
   onRepoChange: (id: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   busy: boolean;
-  configured: boolean;
 }) {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -70,6 +68,25 @@ export function NewTaskForm({
           ]}
         />
       </FormField>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Chế độ thực thi</legend>
+        {[
+          { value: "manual", label: "Thủ công · duyệt quyền khi cần" },
+          { value: "auto", label: "Tự động · Auto sau khi duyệt Plan" },
+        ].map((option) => (
+          <label key={option.value} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="executionMode"
+              value={option.value}
+              defaultChecked={option.value === "manual"}
+              disabled={busy}
+              className="mt-1"
+            />
+            {option.label}
+          </label>
+        ))}
+      </fieldset>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -84,7 +101,7 @@ export function NewTaskForm({
       </p>
       <Button
         type="submit"
-        disabled={busy || !configured || !repoId}
+        disabled={busy || !repoId}
         className="w-full"
         size="lg"
       >

@@ -65,44 +65,8 @@ test("local bootstrap, CSRF, hostile origins, stale commands and artifact traver
       (await handle(request("settings", "PUT", {}, { "x-harness-csrf": "" })))
         .status,
     ).toBe(403);
-    store.putRecord("settings", "current", {
-      skillRoots: { superpowers: "/old-machine/path" },
-    });
-    const initial = await (await handle(request("settings"))).json();
-    expect(initial).not.toHaveProperty("skillRoots");
-    expect(initial.models.plan).toEqual({
-      model: "gpt-6-astra",
-      effort: "high",
-    });
-    expect(initial.models.review).toEqual({
-      model: "gpt-6-luna",
-      effort: "medium",
-    });
-    const saved = await handle(
-      request("settings", "PUT", {
-        ...initial,
-        models: {
-          ...initial.models,
-          plan: { model: "gpt-6-astra", effort: "low" },
-          review: { model: "gpt-6-luna", effort: "high" },
-        },
-      }),
-    );
-    expect(saved.status).toBe(200);
-    expect((await saved.json()).models).toEqual(initial.models);
-    const unavailable = await handle(
-      request("settings", "PUT", {
-        ...initial,
-        models: {
-          ...initial.models,
-          plan: { model: "gpt-6-luna", effort: "medium" },
-        },
-      }),
-    );
-    expect(unavailable.status).toBe(400);
-    expect(await unavailable.json()).toEqual({
-      error: "effort_unavailable: high",
-    });
+    expect((await handle(request("settings"))).status).toBe(404);
+    expect((await handle(request("settings", "PUT", {}))).status).toBe(404);
     const task = store.createTask(taskFixture());
     store.putRecord("attempt", "done-discover", {
       taskId: task.id,
@@ -150,9 +114,9 @@ test("local bootstrap, CSRF, hostile origins, stale commands and artifact traver
         store,
       ).status,
     ).toBe(403);
-    const settings = await (await handle(request("settings"))).text();
-    expect(settings).not.toContain(csrf);
-    expect(settings).not.toContain(cookie.split("=")[1]);
+    const tasksText = await (await handle(request("tasks"))).text();
+    expect(tasksText).not.toContain(csrf);
+    expect(tasksText).not.toContain(cookie.split("=")[1]);
   } finally {
     store.close();
   }

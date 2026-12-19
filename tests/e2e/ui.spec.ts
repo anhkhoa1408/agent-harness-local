@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { selectOption } from "../support/select";
 test.beforeEach(async ({ context, baseURL }) => {
   await context.request.get(`${baseURL}/session`, {
     headers: { "sec-fetch-mode": "navigate", "sec-fetch-site": "none" },
@@ -12,18 +11,10 @@ test("navigation marks the active workspace page", async ({ page }) => {
     "aria-current",
     "page",
   );
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Model & skills", exact: true })
-    .click();
   await expect(
-    page
-      .getByRole("navigation")
-      .getByRole("link", { name: "Model & skills", exact: true }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(
-    page.getByRole("link", { name: /Tổng quan/ }),
-  ).not.toHaveAttribute("aria-current", "page");
+    page.getByRole("navigation").getByRole("link", { name: "Model & skills" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(2);
 });
 
 test("evidence tabs support keyboard navigation and keep draft feedback during polling", async ({
@@ -107,26 +98,34 @@ test("task detail omits redundant hints and evidence tabs have no vertical overf
   await page.getByRole("button", { name: "Hủy task" }).click();
 });
 
-test("settings save error is an alert and retains the selected model", async ({
+test("task form defaults to manual and creates an auto task when chosen", async ({
   page,
 }) => {
-  await page.goto("/settings");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tạo task mới", exact: true }).click();
+  await expect(page.getByLabel("Thủ công · duyệt quyền khi cần")).toBeChecked();
   await expect(
-    page.getByRole("combobox", { name: "Model plan", exact: true }),
-  ).toBeVisible();
-  await page.route("**/api/settings", (route) =>
-    route.request().method() === "PUT"
-      ? route.fulfill({ status: 400, json: { error: "effort_unavailable" } })
-      : route.continue(),
-  );
-  await selectOption(page, "Model plan", "fixture-medium");
-  await page.getByRole("button", { name: "Lưu cấu hình" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "effort_unavailable",
-  );
+    page.getByLabel("Tự động · Auto sau khi duyệt Plan"),
+  ).not.toBeChecked();
+  await page.getByLabel("Tên task").fill("Auto from form");
+  await page.getByLabel("Yêu cầu", { exact: true }).fill("auto mode form");
+  await page.getByLabel("Tự động · Auto sau khi duyệt Plan").check();
+  await page.getByRole("button", { name: "Tạo task" }).click();
+  await expect(page.getByRole("button", { name: "Duyệt plan" })).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Model plan", exact: true }),
-  ).toContainText("fixture-medium");
+    page.getByLabel("Chế độ thực thi", { exact: true }),
+  ).toContainText("Auto sau khi duyệt Plan");
+  await expect
+    .poll(
+      async () =>
+        (
+          await (
+            await page.request.get(`/api/tasks/${page.url().split("/").at(-1)}`)
+          ).json()
+        ).task.executionMode,
+    )
+    .toBe("auto");
+  await page.getByRole("button", { name: "Hủy task" }).click();
 });
 
 test("task form requires input and sends selected repository and delivery mode", async ({
@@ -163,6 +162,7 @@ test("task form requires input and sends selected repository and delivery mode",
     title: "UI payload",
     requirement: "Kiểm tra payload",
     deliveryMode: "github",
+    executionMode: "manual",
     splitIntoStories: false,
   });
 });
@@ -206,16 +206,11 @@ test("all screens fit mobile and desktop, including long evidence and independen
 
     for (const [screen, url] of [
       ["overview", "/"],
-      ["settings", "/settings"],
       ["detail", taskUrl],
     ]) {
       await page.goto(url);
       await expect(page.getByRole("navigation")).toBeVisible();
       await expect(page.locator("[data-slot=card]").first()).toBeVisible();
-      if (screen === "settings")
-        await expect(
-          page.getByRole("combobox", { name: "Model plan", exact: true }),
-        ).toContainText("fixture-strong");
 
       if (screen === "detail") {
         await expect(

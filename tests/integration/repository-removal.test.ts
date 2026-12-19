@@ -66,20 +66,21 @@ test("creating a task cannot recreate history after its repository was removed d
       ...(await inspectRepository(repo.root, "main", null)),
       id: "repo",
     });
-    const service = new TaskService(
-      setup.store,
-      { readGit: gitText },
-      async () => {
-        expect(
-          (await setup.request("repositories/repo", "DELETE")).status,
-        ).toBe(200);
+    let removed = false;
+    const service = new TaskService(setup.store, {
+      readGit: async (...args: Parameters<typeof gitText>) => {
+        const output = await gitText(...args);
 
-        return [
-          { id: "strong", efforts: ["high"], isDefault: false },
-          { id: "medium", efforts: ["medium"], isDefault: false },
-        ];
+        if (!removed) {
+          removed = true;
+          expect(
+            (await setup.request("repositories/repo", "DELETE")).status,
+          ).toBe(200);
+        }
+
+        return output;
       },
-    );
+    });
     await expect(service.createTask({ ...taskFixture() })).rejects.toThrow(
       "repository_not_found",
     );

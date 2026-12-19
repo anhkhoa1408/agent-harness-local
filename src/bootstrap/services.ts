@@ -21,14 +21,7 @@ export function createServices(
 ) {
   const repositories = createRepositories(store);
   const git = createStoryGit();
-  const models = new ModelService(
-    {
-      get: () =>
-        validation.settings(repositories.settings.get("current") ?? {}),
-      put: (value) => repositories.settings.put("current", value),
-    },
-    catalog,
-  );
+  const models = new ModelService(catalog);
   const stories = new StoryService(
     repositories,
     git,
@@ -41,7 +34,7 @@ export function createServices(
     models,
     stories,
     plans: new PlanService(repositories, stories, validation, systemRuntime),
-    tasks: new TaskService(repositories, git, models, validation),
+    tasks: new TaskService(repositories, git, validation),
     repositories: new RepositoryService(
       repositories,
       registration,

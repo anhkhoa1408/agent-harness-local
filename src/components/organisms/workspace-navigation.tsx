@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Settings2, Layers3 } from "lucide-react";
+import { LayoutDashboard, Layers3 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -26,30 +26,29 @@ export function WorkspaceNavigation({ pathname }: { pathname: string }) {
             WORKSPACE
           </p>
           <nav aria-label="Workspace" className="flex gap-1 md:flex-col">
-            {[
-              { href: "/", label: "Tổng quan", icon: LayoutDashboard },
-              { href: "/settings", label: "Model & skills", icon: Settings2 },
-            ].map(({ href, label, icon: Icon }) => {
-              const active = pathname === href;
+            {[{ href: "/", label: "Tổng quan", icon: LayoutDashboard }].map(
+              ({ href, label, icon: Icon }) => {
+                const active = pathname === href;
 
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    buttonVariants({ variant: "ghost" }),
-                    "justify-start px-3 text-xs md:text-sm",
-                    active
-                      ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  <Icon aria-hidden="true" />
-                  {label}
-                </Link>
-              );
-            })}
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      buttonVariants({ variant: "ghost" }),
+                      "justify-start px-3 text-xs md:text-sm",
+                      active
+                        ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </Link>
+                );
+              },
+            )}
           </nav>
         </div>
         <div className="mt-auto hidden md:block">
