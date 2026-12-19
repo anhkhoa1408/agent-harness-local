@@ -1,12 +1,18 @@
 # Agent Harness
 
-Agent Harness chạy trên máy local và dùng Codex để thực hiện task trên repo Git: viết code, chạy test, review và tạo commit hoặc GitHub PR. Mỗi task chạy trên branch và worktree riêng. Plan phải được duyệt trước khi sửa code.
+Agent Harness is a local agent orchestrator. It runs on your machine and uses an AI coding agent to complete tasks in a Git repository: write code, run tests, review changes, and create a commit or a GitHub pull request. Each task runs on its own branch and worktree. A plan must be approved before any code is changed.
 
-## Bắt đầu
+Today the harness runs tasks through **Codex CLI**. A **provider router** that adds **Claude CLI** as a second provider is designed but not implemented yet. See [Provider router (planned)](#provider-router-planned).
 
-### Chạy trực tiếp trên máy
+## Getting started
 
-Cần cài Node.js từ phiên bản 24.18.0 đến trước phiên bản 25, npm, Git và Codex CLI hỗ trợ `app-server` cùng native subagents. Phiên bản đã chạy thử trên macOS là `codex-cli 0.159.0-alpha.12.1`.
+### Run directly on your machine
+
+Requirements:
+
+- Node.js `>=24.18.0 <25` (see [`.nvmrc`](.nvmrc))
+- npm, Git, and [GitHub CLI](https://cli.github.com/) (`gh`) for GitHub delivery
+- Codex CLI with `app-server` and native subagents support. The version tested on macOS is `codex-cli 0.159.0-alpha.12.1`, the same version pinned in the [Dockerfile](Dockerfile).
 
 ```sh
 nvm use
@@ -15,121 +21,194 @@ codex login
 npm run dev
 ```
 
-Mở [http://127.0.0.1:3000](http://127.0.0.1:3000) để truy cập dashboard. Lệnh `npm run dev` khởi động cả dashboard và worker xử lý task. Nhấn `Ctrl+C` để dừng.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) to use the dashboard. `npm run dev` starts both the dashboard and the worker that processes tasks. Press `Ctrl+C` to stop.
 
-### Chạy bằng Docker
+To run the dashboard and the worker separately, use `npm run web` and `npm run worker`.
 
-Cấu hình `docker-compose.yml` hiện yêu cầu Docker Desktop trên macOS, Docker Compose từ phiên bản 2.22.0 và SSH agent của Docker Desktop. Cần có file `~/.ssh/known_hosts`. Nếu kết nối Git remote qua SSH, SSH agent phải có key được cấp quyền truy cập và file này phải chứa host của remote. Thư mục chứa repo mặc định là `~/Documents/Personal`; dùng biến `HARNESS_REPOS_DIR` để đổi thư mục.
+### Run with Docker
+
+The Docker setup in [`docker-compose.yml`](docker-compose.yml) expects:
+
+- Docker Desktop on macOS, and Docker Compose 2.22.0 or later
+- Docker Desktop's SSH agent, with the key for your Git remote loaded (for example `ssh-add ~/.ssh/id_ed25519`)
+- A `~/.ssh/known_hosts` file that contains the host of your Git remote
+
+The repositories folder defaults to `~/Documents/Personal`. Set `HARNESS_REPOS_DIR` to use a different folder. It is mounted at `/repos` in the container.
 
 ```sh
 docker compose up -d --build
 ```
 
-Để tự động build lại khi code thay đổi, chạy:
+To rebuild automatically when code changes:
 
 ```sh
 docker compose up --build --watch
 ```
 
-Mở [http://127.0.0.1:3000](http://127.0.0.1:3000) và đăng nhập Codex. Trong Docker, đăng ký repo bằng đường dẫn `/repos/...`; ví dụ `~/Documents/Personal/my-app` trên máy tương ứng với `/repos/my-app`.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and log in to Codex. Inside Docker, register repositories by their `/repos/...` path. For example, `~/Documents/Personal/my-app` on your machine is `/repos/my-app` in the container.
 
-Chạy `docker compose logs -f` để xem log và `docker compose down` để dừng. Lệnh dừng vẫn giữ dữ liệu. Image có sẵn Node.js, Python, Git và GitHub CLI. Nếu repo dùng Java hoặc runtime khác, cần thêm runtime đó vào image. Cấu hình sandbox nằm trong [config/README.md](config/README.md).
+Use `docker compose logs -f` to view logs and `docker compose down` to stop. Stopping keeps your data in the volumes.
 
-## Tạo task đầu tiên
+The image includes Node.js, Python, Git, and GitHub CLI. If a repository needs Java or another runtime, add it to the image. See [config/README.md](config/README.md) for the sandbox and SSH setup.
 
-![Form tạo task trên dashboard](docs/images/create-task.png)
+## Create your first task
 
-Chế độ **Duyệt quyền khi cần** yêu cầu xác nhận mỗi khi công cụ cần thêm quyền. Chế độ **Auto sau khi duyệt Plan** cho phép công cụ chạy mà không hỏi quyền; các giới hạn sandbox vẫn áp dụng. Cả hai chế độ đều yêu cầu duyệt plan trước khi chạy.
+![Task creation form on the dashboard](docs/images/create-task.png)
 
-Nhấn **Bật thông báo** ở đầu workspace, rồi cấp quyền thông báo trong trình duyệt. Khi agent cần quyền thực thi, trình duyệt sẽ gửi thông báo. Nhấn vào thông báo để mở task có yêu cầu đang chờ, rồi chọn **Cho phép / Từ chối**.
+Approval modes:
 
-Cần giữ ít nhất một tab Harness mở trong trình duyệt desktop hỗ trợ Notifications API và Web Locks. Nếu trình duyệt chặn thông báo, vẫn có thể duyệt quyền trên dashboard. Thông báo chỉ áp dụng cho yêu cầu quyền thực thi, không áp dụng cho duyệt plan.
+- **Ask for permission when needed**: the harness asks for confirmation each time the agent needs extra permission.
+- **Auto after plan approval**: the agent runs without permission prompts. Sandbox limits still apply.
 
-## Một task chạy thế nào?
+Both modes require plan approval before the task runs.
+
+To receive permission requests as notifications, click **Enable notifications** at the top of the workspace and grant notification permission in the browser. When the agent needs permission, the browser shows a notification. Click it to open the waiting task, then choose **Allow / Deny**.
+
+Keep at least one Harness tab open in a desktop browser that supports the Notifications API and Web Locks. If the browser blocks notifications, you can still approve permissions on the dashboard. Notifications apply only to execution permission requests, not to plan approval.
+
+## How a task runs
 
 ```mermaid
 flowchart TD
-  A[Đọc repo và làm rõ yêu cầu] --> B[Lập kế hoạch]
-  B --> C[Người dùng duyệt plan]
-  C --> D[Chuẩn bị worktree riêng]
-  D --> E[Viết code và test]
-  E --> F[Chạy kiểm tra]
-  F -->|Pass| G[Review độc lập]
-  F -->|Fail| H[Sửa lỗi]
-  G -->|Cần sửa| H
+  A[Read repo and clarify request] --> B[Write plan]
+  B --> C[User approves plan]
+  C --> D[Prepare dedicated worktree]
+  D --> E[Write code and tests]
+  E --> F[Run checks]
+  F -->|Pass| G[Independent review]
+  F -->|Fail| H[Repair]
+  G -->|Changes needed| H
   H --> F
-  G -->|Pass| I[Commit và báo cáo local hoặc GitHub PR]
+  G -->|Pass| I[Commit and report locally or open GitHub PR]
 ```
 
-Nếu yêu cầu, phạm vi hoặc base remote thay đổi, plan phải được duyệt lại. Khi test hoặc review chưa đạt, Harness tiếp tục sửa và không giới hạn số vòng sửa. Task dừng khi cần thêm thông tin hoặc quyền thực thi, hết quota, gặp lỗi runtime hoặc thiếu môi trường chạy. Dashboard ghi rõ lý do dừng. Có thể pause hoặc cancel task trong quá trình chạy.
+If the request, scope, or remote base changes, the plan must be approved again. When tests or review do not pass, the harness keeps repairing. The number of repair rounds is not limited. A task stops when it needs more information or execution permission, when quota runs out, when a runtime error occurs, or when the environment is missing something. The dashboard shows the stop reason. You can pause or cancel a running task.
 
-## Ai làm từng bước?
+## Who does each step?
 
-Worker điều phối các bước, chạy test và tạo commit hoặc PR. Mỗi task có một agent cha giao việc cho các subagent. Mỗi lượt AI dùng một subagent mới, chỉ nhận thông tin cần cho lượt đó, không nhận toàn bộ lịch sử của agent cha. Một subagent riêng thực hiện review với quyền chỉ đọc code.
+The worker coordinates the stages, runs the checks, and creates the commit or PR. Each task has a parent agent that delegates work to subagents. Each AI turn uses a new subagent that receives only the context for that turn, not the parent agent's full history. A separate subagent performs the review with read-only access to the code.
 
-Subagent nhận hai loại hướng dẫn: profile xác định công việc phụ trách, còn skill hướng dẫn cách thực hiện. Mỗi lượt chỉ chạy một subagent, kể cả khi nạp nhiều hướng dẫn.
+Subagents receive two kinds of instructions: a **profile** defines the role, and a **skill** defines how to do the work. Each turn runs one subagent, even when several instructions are loaded.
 
-| Bước        | Ai thực hiện?                            | Công việc                                         |
-| ----------- | ---------------------------------------- | ------------------------------------------------- |
-| `discover`  | Subagent đọc repo                        | Xác định stack, convention và lệnh kiểm tra       |
-| `analyze`   | Subagent phân tích + grilling            | Làm rõ yêu cầu và câu hỏi còn thiếu               |
-| `plan`      | Subagent planner + writing-plans         | Lập phạm vi sửa, tiêu chí nghiệm thu và test plan |
-| `prepare`   | Worker; subagent khi có conflict         | Tạo worktree và đồng bộ base remote               |
-| `implement` | Subagent theo stack + TDD                | Viết code và test trong phạm vi đã duyệt          |
-| `verify`    | Runner; subagent nếu có ảnh UI được chọn | Chạy test/checks và xem ảnh UI nếu plan yêu cầu   |
-| `review`    | Subagent reviewer, chỉ đọc               | Kiểm tra code và test có đáp ứng plan không       |
-| `repair`    | Subagent debugger + TDD                  | Sửa lỗi test hoặc lỗi reviewer tìm thấy           |
-| `deliver`   | Worker                                   | Kiểm tra lần cuối, tạo commit/báo cáo hoặc PR     |
+| Stage       | Who does it?                                | Work                                                              |
+| ----------- | ------------------------------------------- | ----------------------------------------------------------------- |
+| `discover`  | Subagent reads the repo                     | Identify stack, conventions, and check commands                   |
+| `analyze`   | Subagent analyst + grilling skill           | Clarify the request and open questions                            |
+| `plan`      | Subagent planner + writing-plans skill      | Define change scope, acceptance criteria, and test plan           |
+| `prepare`   | Worker; subagent when there is a conflict   | Create the worktree and sync with the remote base                 |
+| `implement` | Stack-specific subagent + TDD               | Write code and tests within the approved scope                    |
+| `verify`    | Runner; subagent if UI screenshots are used | Run tests and checks; view UI screenshots if the plan requires it |
+| `review`    | Reviewer subagent, read-only                | Check that code and tests satisfy the plan                        |
+| `repair`    | Debugger subagent + TDD                     | Fix test failures or issues found by the reviewer                 |
+| `deliver`   | Worker                                      | Final check, then commit/report or open PR                        |
 
-Danh sách profile và skill cho từng bước nằm trong [agents/README.md](agents/README.md) và [skills/README.md](skills/README.md).
+Profiles and skills for each stage are documented in [agents/README.md](agents/README.md) and [skills/README.md](skills/README.md).
 
-## Giới hạn hiện tại
+## Provider router (planned)
 
-- Harness chạy local và xử lý một task mỗi lần. Harness không tự merge hoặc deploy.
-- Các kiểm tra bắt buộc trong plan và review phải pass trước khi bàn giao. Có thể bỏ qua test cũ ngoài phạm vi task, nhưng báo cáo phải ghi rõ phần đã bỏ qua.
-- Dữ liệu được lưu trong `.harness/` khi chạy trực tiếp, hoặc trong volumes khi dùng Docker.
+The next step is a provider router that chooses the provider and model for each stage:
 
-## Khi sửa dự án này
+- **Providers:** Claude CLI and Codex CLI.
+- **Model tiers:** a strong tier (Opus for Claude, `gpt-6-astra` for Codex) and a standard tier (Sonnet for Claude, `gpt-6-luna` for Codex).
+- **Default roles:** Claude handles discover, analyze, plan, implement, and repair. Codex handles review, the image read during verify, and conflict resolution during prepare. The reviewer always uses a different provider from the writer.
+- **Fallback:** the provider is resolved once when a run starts. There is no switch between phases.
+- **Claude CLI contract:** recorded for Claude CLI 2.1.319 in [docs/verification/2026-12-12-claude-cli.md](docs/verification/2026-12-12-claude-cli.md).
 
-Các lệnh để chạy test, kiểm tra kiểu dữ liệu và build:
+Status: the design is approved and the implementation plan is written. The router code is not in `src/` yet.
+
+- [Provider router design](docs/superpowers/specs/2026-12-12-provider-router-design.md)
+- [Provider router implementation plan](docs/superpowers/plans/2026-12-12-provider-router.md)
+
+## Limits
+
+- The harness runs locally and processes one task at a time. It does not merge or deploy.
+- Checks required by the plan and review must pass before delivery. Tests outside the task scope may be skipped, but the report must say which ones were skipped.
+- Data is stored in `.harness/` when running directly, or in Docker volumes when running with Docker.
+
+## Stories
+
+When you create a task, enable **Split into stories to choose** so the planner proposes stories. Each story has a target result, acceptance criteria, dependencies, and a point value (1, 2, 3, 5, or 8). Points measure complexity and uncertainty. They are not converted to tokens or quota percentages. Select a story together with all stories it depends on, then approve the plan.
+
+- **Separate PR per story:** each story has its own task and branch, delivered through GitHub or locally, as chosen for the feature. A dependent story runs only after the previous story's commit is integrated into the target branch. The harness does not merge. If the base changes, the child task's new plan must be approved. If the harness cannot confirm integration after a squash or rebase through commit ancestry, the task stops for manual action.
+- **One PR for the whole feature:** stories share one branch. Each story must pass tests and review before its commit or checkpoint is saved. After the last story, the harness checks the full selected scope on the final snapshot before it creates the PR or the local delivery.
+
+By default the harness stops after each story. Click **Continue** to run the next story. When **Automatically continue selected stories** is enabled, the harness still checks dependencies, permission approvals, tests, and review before each next story. The feature page shows progress, checkpoints, and links to child tasks or PRs. When a task is paused or quota runs out, the harness keeps the completed checkpoints. Resume continues from the last checkpoint and does not rerun completed stories. Splitting a feature into stories reduces unfinished work, but quota can still run out before a story is complete.
+
+Design and plan: [story delivery design](docs/superpowers/specs/2026-10-06-story-delivery-design.md) · [implementation plan](docs/superpowers/plans/2026-10-06-story-delivery.md).
+
+## Architecture
+
+The code follows a layered (clean architecture) layout under `src/`:
+
+- `app/`: Next.js routes and API handlers.
+- `bootstrap/`: process startup, including the worker entry point.
+- `domain/`: constants, contracts, and pure utilities.
+- `application/`: use cases, pipeline stages and handlers, planning, verification, and delivery.
+- `infrastructure/`: adapters for Codex, persistence (SQLite), Git, worktrees, GitHub CLI, process execution, and context files.
+- `presentation/`: HTTP routes and worker presentation.
+- `components/`: dashboard UI.
+
+See [docs/backend-architecture.md](docs/backend-architecture.md) for application services, the worker, adapters, and how the parent agent communicates with subagents.
+
+The stage flow is in [pipeline/runtime.ts](src/application/pipeline/runtime.ts) and [pipeline/stages.ts](src/application/pipeline/stages.ts). Profile and skill selection is in [context/agents.ts](src/infrastructure/context/agents.ts) and [context/skills.ts](src/infrastructure/context/skills.ts).
+
+## Repository layout
+
+| Path       | Content                                                         |
+| ---------- | --------------------------------------------------------------- |
+| `agents/`  | Agent profiles and upstream sources                             |
+| `skills/`  | Skills bundled with the harness, with sources in `sources.json` |
+| `rules/`   | Backend coding conventions                                      |
+| `config/`  | Docker SSH and Codex sandbox configuration (seccomp)            |
+| `scripts/` | Dev runner, OAuth proxy, e2e seed, and smoke scripts            |
+| `tests/`   | Unit, integration, support, and Playwright e2e tests            |
+| `docs/`    | Specs, implementation plans, verification reports               |
+
+## Configuration
+
+| Variable                   | Purpose                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `HARNESS_DATA_DIR`         | Directory for harness data. The Docker image sets it to `/data`.               |
+| `HARNESS_HOST`             | Host the server binds to. The Docker image sets it to `0.0.0.0`.               |
+| `HARNESS_PRODUCTION`       | Production mode. Set to `1` in the Docker image.                               |
+| `HARNESS_OAUTH_PROXY`      | Enables the OAuth proxy used for Codex login. Set to `1` in the Docker image.  |
+| `HARNESS_TEST_MODE`        | Test mode, used by the test suites.                                            |
+| `HARNESS_REPOS_DIR`        | Host folder mounted at `/repos` in Docker. Default `~/Documents/Personal`.     |
+| `CODEX_BIN`                | Path to the Codex CLI binary.                                                  |
+| `CODEX_HOME`               | Codex configuration and login directory. The Docker image sets it to `/codex`. |
+| `PLAYWRIGHT_BROWSERS_PATH` | Playwright browser cache location (used in Docker).                            |
+
+## Developing
+
+Commands:
 
 ```sh
-npm test
-npm run typecheck
-npm run build
+npm test                  # All Vitest tests
+npm run test:unit         # Unit tests only
+npm run test:integration  # Integration tests only
 npx playwright install chromium
-npm run test:e2e
+npm run test:e2e          # Playwright end-to-end tests
+npm run typecheck         # TypeScript check (tsc --noEmit)
+npm run build             # Next.js production build
 ```
 
-Test E2E mô phỏng agent và dùng Git, test runner, browser thật. Kết quả E2E chưa xác nhận toàn bộ luồng chạy được với model và GitHub thật. Phạm vi đã kiểm chứng được ghi trong các tài liệu sau:
-
-- [Thiết kế đã duyệt](docs/superpowers/specs/2026-09-23-agent-harness-design.md): yêu cầu và cách dự án hoạt động.
-- [Agent profiles](agents/README.md) và [skills](skills/README.md): các hướng dẫn agent đang dùng và cách cập nhật.
-- [Runtime agent cha và subagent](docs/verification/2026-10-05-parent-subagents.md): kết quả thử native subagents và những giới hạn còn lại.
-- [Prepare và kiểm chứng UI](docs/verification/2026-10-05-prepare-ui-verify.md): đồng bộ base và kiểm tra ảnh giao diện.
-- [Kiểm chứng MVP/Docker](docs/verification.md): kết quả và phần chưa xác nhận.
-
-[Kiến trúc backend](docs/backend-architecture.md) mô tả application services, worker, adapters và giao tiếp giữa agent cha với subagent.
-
-Luồng chạy task nằm ở [pipeline/runtime.ts](src/application/pipeline/runtime.ts) và [pipeline/stages.ts](src/application/pipeline/stages.ts). Code chọn profile và skill nằm ở [context/agents.ts](src/infrastructure/context/agents.ts) và [context/skills.ts](src/infrastructure/context/skills.ts).
-
-## Chia feature thành stories
-
-Khi tạo task, bật **Chia thành stories để chọn** để planner đề xuất các story. Mỗi story có kết quả cần đạt, tiêu chí nghiệm thu, dependency và point (1, 2, 3, 5, 8). Point thể hiện độ phức tạp và mức độ bất định, không quy đổi sang token hoặc phần trăm quota. Cần chọn story cùng toàn bộ story mà nó phụ thuộc, rồi duyệt plan.
-
-- **PR riêng từng story:** mỗi story có task và branch riêng, dùng cùng lựa chọn bàn giao qua GitHub hoặc local của feature. Story phụ thuộc chỉ chạy khi commit của story trước đã được tích hợp vào nhánh đích. Harness không tự merge. Nếu base thay đổi, plan mới của task con phải được duyệt. Nếu không thể xác nhận việc tích hợp sau squash hoặc rebase qua quan hệ tổ tiên của commit (ancestry), task dừng để người dùng xử lý.
-- **Một PR cho toàn feature:** các story dùng chung branch. Mỗi story phải qua test và review trước khi lưu commit hoặc checkpoint. Sau story cuối, Harness kiểm tra lại toàn bộ phạm vi đã chọn trên snapshot cuối trước khi tạo PR hoặc bàn giao local.
-
-Mặc định, Harness dừng sau mỗi story; nhấn **Tiếp tục** để chạy story tiếp theo. Khi bật **Tự tiếp tục các stories đã chọn**, Harness vẫn kiểm tra dependency, quyền phê duyệt, test và review trước khi tiếp tục. Trang feature hiển thị tiến độ, checkpoint và liên kết đến task con hoặc PR. Khi pause hoặc hết quota, Harness giữ checkpoint đã hoàn thành. Resume tiếp tục từ checkpoint và không chạy lại story đã hoàn thành. Chia feature thành stories giúp giảm phần việc dang dở, nhưng quota vẫn có thể hết khi một story chưa hoàn thành.
-
-[Thiết kế story delivery](docs/superpowers/specs/2026-10-06-story-delivery-design.md) · [Kế hoạch triển khai](docs/superpowers/plans/2026-10-06-story-delivery.md).
-
-## Kiểm tra code
+Code checks:
 
 ```sh
-npm run lint          # ESLint, không chấp nhận warning
-npm run lint:fix      # Tự sửa các lỗi ESLint hỗ trợ
-npm run format       # Format bằng Prettier
-npm run format:check # Kiểm tra format
-npm run typecheck
+npm run lint          # ESLint, warnings fail the run
+npm run lint:fix      # Fix ESLint issues where supported
+npm run format        # Format with Prettier
+npm run format:check  # Check formatting
 ```
+
+The e2e tests simulate the agent and use real Git, a test runner, and a real browser. They do not confirm the full flow with real models or real GitHub. The GitHub workflows in `.github/workflows/` run Claude Code actions and review only. They do not run the test, lint, or build commands.
+
+Verification reports and design documents:
+
+- [Approved design](docs/superpowers/specs/2026-09-23-agent-harness-design.md): requirements and how the project works.
+- [Agent profiles](agents/README.md) and [skills](skills/README.md): instructions used by agents and how to update them.
+- [Parent agent and subagents](docs/verification/2026-10-05-parent-subagents.md): native subagent trials and remaining limits.
+- [Prepare and UI verification](docs/verification/2026-10-05-prepare-ui-verify.md): base sync and UI screenshot checks.
+- [MVP and Docker verification](docs/verification.md): results and what is not yet confirmed.
+- [Backend architecture](docs/backend-architecture.md).
+- [Backend coding conventions](rules/backend-coding-conventions.md).
