@@ -1,8 +1,13 @@
 import { ExecutionMode } from "../../domain/constants/execution-mode";
+import { Provider, type ProviderId } from "../../domain/constants/provider";
+import { TaskReason } from "../../domain/constants/task-reason";
+import { routeModel } from "../../domain/model-router";
+import { buildRouteInput } from "./route-input";
 import { ApplicationErrorCode } from "../constants/index";
 import {
   defaultModels,
   applyEffortPolicy,
+  parentAgentModel,
   resolveModel,
   type ModelInfo,
 } from "../../domain/model-policy";
@@ -11,6 +16,9 @@ import {
   type AiStage,
   type ModelMap,
   type ModelChoice,
+  type Plan,
+  type Stage,
+  type Task,
   type ExecutionMode as ExecutionModeType,
 } from "../../domain/contracts";
 export type Settings = { models: ModelMap; executionMode: ExecutionModeType };
@@ -57,5 +65,37 @@ export class ModelService {
       throw new Error(ApplicationErrorCode.PARENT_MODEL_UNAVAILABLE);
 
     return resolveModel(role, models, {}, catalog);
+  }
+  // Routes model and effort for one run. Codex models are checked against the
+  // catalog and never downgraded; Claude models are validated by the CLI.
+  async route(
+    task: Task,
+    stage: AiStage,
+    runtimeStage: Stage,
+    provider: ProviderId,
+    plan: Plan | null = null,
+  ): Promise<ModelChoice & { reason: string }> {
+    const route = routeModel(
+      buildRouteInput(task, stage, runtimeStage, provider, plan),
+    );
+
+    if (provider === Provider.CODEX) {
+      const catalog = await this.catalog.listModels();
+      const info = catalog.find((modelInfo) => modelInfo.id === route.model);
+
+      if (!info?.efforts.includes(route.effort))
+        throw new Error(`${TaskReason.MODEL_UNAVAILABLE}: ${route.model}`);
+
+      if (
+        !catalog.some(
+          (modelInfo) =>
+            modelInfo.id === parentAgentModel.model &&
+            modelInfo.efforts.includes(parentAgentModel.effort),
+        )
+      )
+        throw new Error(ApplicationErrorCode.PARENT_MODEL_UNAVAILABLE);
+    }
+
+    return { model: route.model, effort: route.effort, reason: route.reason };
   }
 }

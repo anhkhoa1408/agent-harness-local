@@ -7,6 +7,7 @@ import {
   WorkerTiming,
 } from "../constants/index";
 import { TaskStatus } from "../../domain/constants/task-status";
+import { TaskReason } from "../../domain/constants/task-reason";
 import { StoryService, storyKey } from "../stories";
 
 import type { ApplicationStore } from "../ports";
@@ -37,6 +38,11 @@ export type StageAttemptContext = {
   hasLostLease: () => boolean;
   runtime: RuntimePort;
 };
+
+const blockedReasons = [
+  TaskReason.MODEL_UNAVAILABLE,
+  TaskReason.PROVIDER_UNAVAILABLE,
+];
 
 export function findStoryRun(
   storyService: StoryService,
@@ -160,7 +166,8 @@ export async function executeStageAttempt(context: StageAttemptContext) {
               (signal.aborted ? TaskStatus.PAUSED : TaskStatus.BLOCKED)),
           reason: unknown
             ? ApplicationErrorCode.RUNTIME_STATE_UNKNOWN
-            : message,
+            : (blockedReasons.find((reason) => message.startsWith(reason)) ??
+              message),
         },
         event(EventType.STAGE_STOPPED, { error: message }),
       );

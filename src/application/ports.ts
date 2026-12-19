@@ -14,6 +14,7 @@ import type {
   ControlCommand,
   Event,
 } from "../domain/contracts";
+import type { ProviderId } from "../domain/constants/provider";
 import type { CheckResult } from "../domain/evidence";
 import type { Settings } from "./models";
 import type { Bundle, NativeChildResult } from "./execution-contracts";
@@ -63,6 +64,8 @@ export type RuntimeRecord = {
     | { threadId: string; parentThreadId: string; model: ModelChoice };
   parentModel?: ModelChoice;
   usage?: unknown;
+  provider?: ProviderId;
+  routeReason?: string;
 };
 export type ParentRecord = { threadId: string; model?: ModelChoice };
 export type ApprovalRecord = {
