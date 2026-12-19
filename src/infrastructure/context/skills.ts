@@ -49,7 +49,7 @@ export async function resolveBundle(
     ...(await repoRules(repoRoot, relevantPaths, liquidTask)),
   ];
   const skillIds = [
-    ...(aiStages.some((s) => s === stage)
+    ...(aiStages.some((aiStage) => aiStage === stage)
       ? ["context-mode/context-mode/SKILL.md"]
       : []),
     ...(registry[stage] ?? []),
@@ -82,8 +82,12 @@ export async function resolveBundle(
       JSON.stringify({
         stage,
         adaptations,
-        optionalFiles: optionalFiles.map((f) => [f.id, f.sha256, f.path]),
-        files: files.map((f) => [f.id, f.sha256, f.path]).sort(),
+        optionalFiles: optionalFiles.map((optionalFile) => [
+          optionalFile.id,
+          optionalFile.sha256,
+          optionalFile.path,
+        ]),
+        files: files.map((file) => [file.id, file.sha256, file.path]).sort(),
       }),
     ),
   };

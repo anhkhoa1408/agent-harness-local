@@ -135,7 +135,9 @@ test.each(["pause", "cancel"] as const)(
     active.abort.signal.addEventListener("abort", () => {
       duringAbort = {
         child: store.nextCommand(),
-        running: store.runningCommands().map((c) => c.id),
+        running: store
+          .runningCommands()
+          .map((runningCommand) => runningCommand.id),
         stop: active.stop,
       };
     });
@@ -279,7 +281,9 @@ test("approval rejects an invalid story selection without persisting partial app
   expect(store.getTask(task.id)).toEqual(task);
   expect(stories.getExecution(task.id)).toBeNull();
   expect(store.listRecords("story-run")).toEqual([]);
-  expect(result.events.map((e) => e.type)).toEqual(["command.rejected"]);
+  expect(result.events.map((currentEvent) => currentEvent.type)).toEqual([
+    "command.rejected",
+  ]);
 });
 
 test("approval persists ordered story runs together with the approval event", () => {
@@ -293,10 +297,9 @@ test("approval persists ordered story runs together with the approval event", ()
     status: "queued",
     approvedPlanVersion: 1,
   });
-  expect(stories.listStoryRuns(task.id).map((r) => r.storyId)).toEqual([
-    "A",
-    "B",
-  ]);
+  expect(
+    stories.listStoryRuns(task.id).map((storyRun) => storyRun.storyId),
+  ).toEqual(["A", "B"]);
   expect(stories.getExecution(task.id)?.activeStoryId).toBe("A");
   expect(result.events).toEqual([
     { type: "plan.approved", data: { version: 1, selection: chosen } },
@@ -316,7 +319,9 @@ test("approval rolls back nested story writes when the task update fails", () =>
   expect(store.getTask(task.id)).toEqual(task);
   expect(stories.getExecution(task.id)).toBeNull();
   expect(store.listRecords("story-run")).toEqual([]);
-  expect(result.events.map((e) => e.type)).toEqual(["command.rejected"]);
+  expect(result.events.map((currentEvent) => currentEvent.type)).toEqual([
+    "command.rejected",
+  ]);
 });
 
 test("comment prevents approval until revision and preserves worktree and repair count", () => {

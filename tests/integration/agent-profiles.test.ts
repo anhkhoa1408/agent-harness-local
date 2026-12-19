@@ -42,21 +42,31 @@ test("stage profiles are pinned, hashed, scoped and contain no Claude frontmatte
       '{"dependencies":{"next":"16"}}',
     );
     const plan = await agentProfiles("plan", root);
-    expect(plan.map((f) => f.id)).toContain("agent:ecc/planner");
+    expect(plan.map((contextFile) => contextFile.id)).toContain(
+      "agent:ecc/planner",
+    );
     const impl = await agentProfiles("implement", root);
-    expect(impl.map((f) => f.id)).toContain("agent:voltagent/nextjs-developer");
-    expect(impl.map((f) => f.id)).toContain("agent:ecc/tdd-guide");
-    expect(impl.map((f) => f.id)).not.toContain("agent:ecc/e2e-runner");
+    expect(impl.map((contextFile) => contextFile.id)).toContain(
+      "agent:voltagent/nextjs-developer",
+    );
+    expect(impl.map((contextFile) => contextFile.id)).toContain(
+      "agent:ecc/tdd-guide",
+    );
+    expect(impl.map((contextFile) => contextFile.id)).not.toContain(
+      "agent:ecc/e2e-runner",
+    );
 
-    for (const f of [...plan, ...impl]) {
-      expect(f.sha256).toBe(contentHash(f.content));
-      expect(f.path).toMatch(/github.com.*blob\/[a-f0-9]{40}/);
-      expect(f.content).not.toContain("model: sonnet");
+    for (const contextFile of [...plan, ...impl]) {
+      expect(contextFile.sha256).toBe(contentHash(contextFile.content));
+      expect(contextFile.path).toMatch(/github.com.*blob\/[a-f0-9]{40}/);
+      expect(contextFile.content).not.toContain("model: sonnet");
     }
 
-    expect((await agentProfiles("review", root)).map((f) => f.id)).toEqual([
-      "agent:ecc/code-reviewer",
-    ]);
+    expect(
+      (await agentProfiles("review", root)).map(
+        (agentProfile) => agentProfile.id,
+      ),
+    ).toEqual(["agent:ecc/code-reviewer"]);
     expect(await agentProfiles("verify", root)).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });

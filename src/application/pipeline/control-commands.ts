@@ -15,13 +15,13 @@ export function processControlCommand(
   storyService: StoryService,
   planService: PlanService,
   active: ActiveStageAttempt | null,
-  c: ControlCommand,
+  controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
 ) {
   try {
-    const task = store.tasks.get(c.taskId);
-    if (task.revision !== c.expectedRevision)
+    const task = store.tasks.get(controlCommand.taskId);
+    if (task.revision !== controlCommand.expectedRevision)
       throw new Error(ApplicationErrorCode.REVISION_CONFLICT);
     if (
       [TaskStatus.COMPLETED, TaskStatus.CANCELLED].some(
@@ -30,38 +30,41 @@ export function processControlCommand(
     )
       throw new Error(ApplicationErrorCode.TERMINAL_TASK);
     if (
-      c.kind === "pause" ||
-      c.kind === "cancel" ||
-      c.kind === "configure" ||
-      c.kind === "resume" ||
-      c.kind === "start"
+      controlCommand.kind === "pause" ||
+      controlCommand.kind === "cancel" ||
+      controlCommand.kind === "configure" ||
+      controlCommand.kind === "resume" ||
+      controlCommand.kind === "start"
     ) {
       processTaskControl(
         store,
         storyService,
         active,
         task,
-        c,
+        controlCommand,
         validation,
         runtime,
       );
     } else if (
-      c.kind === "approve" ||
-      c.kind === "comment" ||
-      c.kind === "revise" ||
-      c.kind === "answer"
+      controlCommand.kind === "approve" ||
+      controlCommand.kind === "comment" ||
+      controlCommand.kind === "revise" ||
+      controlCommand.kind === "answer"
     ) {
       processPlanControl(
         store,
         storyService,
         planService,
         task,
-        c,
+        controlCommand,
         validation,
         runtime,
       );
-    } else if (c.kind === "grant") {
-      const payload = c.payload as { id: string; decision: string };
+    } else if (controlCommand.kind === "grant") {
+      const payload = controlCommand.payload as {
+        id: string;
+        decision: string;
+      };
       const approval = store.approvals.get(payload.id);
       if (
         !approval ||
@@ -75,11 +78,11 @@ export function processControlCommand(
         decision: payload.decision,
       });
     } else throw new Error(ApplicationErrorCode.APPROVAL_REQUEST_EXPIRED);
-    store.commands.finish(c.id, { ok: true });
+    store.commands.finish(controlCommand.id, { ok: true });
   } catch (error) {
-    store.commands.finish(c.id, { error: String(error) });
-    store.events.add(c.taskId, EventType.COMMAND_REJECTED, {
-      commandId: c.id,
+    store.commands.finish(controlCommand.id, { error: String(error) });
+    store.events.add(controlCommand.taskId, EventType.COMMAND_REJECTED, {
+      commandId: controlCommand.id,
       error: String(error),
     });
   }

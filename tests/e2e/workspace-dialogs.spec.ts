@@ -69,7 +69,9 @@ for (const width of [390, 1440]) {
     });
     await expect(submit.locator("svg")).toHaveCount(0);
     expect(
-      await submit.evaluate((el) => getComputedStyle(el).justifyContent),
+      await submit.evaluate(
+        (element) => getComputedStyle(element).justifyContent,
+      ),
     ).toBe("center");
     await page.screenshot({
       path: `/tmp/harness-ui-qa/task-dialog-${width}.png`,

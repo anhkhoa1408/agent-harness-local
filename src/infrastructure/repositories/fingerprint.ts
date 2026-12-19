@@ -16,7 +16,7 @@ export async function fingerprintWorktree(
   const tracked = splitNullSeparated(await gitText(path, ["ls-files", "-z"]));
   const untracked = splitNullSeparated(
     await gitText(path, ["ls-files", "--others", "--exclude-standard", "-z"]),
-  ).filter((p) => !excluded.includes(p));
+  ).filter((currentPath) => !excluded.includes(currentPath));
   const hash = createHash("sha256");
   hash.update(base);
 

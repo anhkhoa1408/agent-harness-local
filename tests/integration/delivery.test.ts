@@ -50,10 +50,10 @@ test("lost PR response reconciles existing PR; external remote changes block", a
 
     const wrapped: GitHubPort = {
       ...fake,
-      createPullRequest: async (i) => {
+      createPullRequest: async (index) => {
         await get();
 
-        return fake.createPullRequest(i);
+        return fake.createPullRequest(index);
       },
     };
     const send = deliver(wrapped);
@@ -75,7 +75,7 @@ async function fixture<T extends boolean>(
   work: (context: FixtureContext<T>) => Promise<void>,
   operation: "modify" | "delete" | "rename" = "modify",
 ) {
-  const f = await createTempRepo({ "app.js": "original" }),
+  const repository = await createTempRepo({ "app.js": "original" }),
     dir = await mkdtemp(join(tmpdir(), "delivery")),
     store = openStore(join(dir, "db"));
 
@@ -84,11 +84,11 @@ async function fixture<T extends boolean>(
 
     if (remoteMode) {
       await gitText(dir, ["init", "--bare", remote]);
-      await gitText(f.root, ["remote", "add", "origin", remote]);
+      await gitText(repository.root, ["remote", "add", "origin", remote]);
     }
 
     const repo = await inspectRepository(
-        f.root,
+        repository.root,
         "main",
         remoteMode ? "origin" : null,
       ),
@@ -147,7 +147,7 @@ async function fixture<T extends boolean>(
     await work({ deliver, task, path, remote } as FixtureContext<T>);
   } finally {
     store.close();
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 }

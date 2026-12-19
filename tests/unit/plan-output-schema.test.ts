@@ -18,7 +18,12 @@ test("Plan Structured Outputs requires every property, including optional storie
 
     for (const value of Object.values(schema)) {
       if (Array.isArray(value))
-        value.forEach((v) => v && typeof v === "object" && check(v));
+        value.forEach(
+          (currentValue) =>
+            currentValue &&
+            typeof currentValue === "object" &&
+            check(currentValue),
+        );
       else if (value && typeof value === "object")
         check(value as Record<string, unknown>);
     }

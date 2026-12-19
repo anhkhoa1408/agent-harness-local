@@ -19,8 +19,10 @@ const done = (
   nextStatus: "queued",
   output,
 });
-const state = (nodes: ReturnType<typeof pipelineProgress>, s: Stage) =>
-  nodes.find((n) => n.stage === s)!.state;
+const state = (
+  nodes: ReturnType<typeof pipelineProgress>,
+  currentStage: Stage,
+) => nodes.find((node) => node.stage === currentStage)!.state;
 const opening = [
   done("discover", "analyze"),
   done("analyze", "plan"),
@@ -68,7 +70,7 @@ test("replan clears old downstream completion and waiting approval remains curre
   expect(state(nodes, "prepare")).toBe("pending");
   expect(state(nodes, "implement")).toBe("pending");
   expect(state(nodes, "verify")).toBe("pending");
-  expect(nodes.find((n) => n.stage === "plan")!.label).toBe("Chờ duyệt");
+  expect(nodes.find((node) => node.stage === "plan")!.label).toBe("Chờ duyệt");
 });
 test("delivery is green when complete; repair that never ran is skipped, not green", () => {
   const attempts = [
@@ -85,7 +87,7 @@ test("delivery is green when complete; repair that never ran is skipped, not gre
 test("paused, cancelled, blocked and queued stages cannot appear as active work", () => {
   expect(
     pipelineProgress(task("implement", "paused"), opening).find(
-      (n) => n.stage === "implement",
+      (stageNode) => stageNode.stage === "implement",
     )!.label,
   ).toBe("Tạm dừng");
   expect(
@@ -151,14 +153,14 @@ test("clarification and queued replan invalidate old completion before a new att
       approvedPlanVersion: null,
     });
     const nodes = pipelineProgress(clarified, attempts);
-    for (const s of [
+    for (const item of [
       "plan",
       "prepare",
       "implement",
       "verify",
       "review",
     ] as const)
-      expect(state(nodes, s)).toBe("pending");
+      expect(state(nodes, item)).toBe("pending");
   }
 
   const replanning = pipelineProgress(task("plan", "queued"), attempts);

@@ -36,7 +36,7 @@ test.each(["running", "blocked"] as const)(
       restoreInterruptedTasks(createRepositories(store), "same-boot");
       expect(
         (store.listRecords("attempt") as { status: string }[]).filter(
-          (a) => a.status === "running",
+          (record) => record.status === "running",
         ),
       ).toEqual([]);
       expect(store.getRecord("attempt", "old")).toMatchObject({

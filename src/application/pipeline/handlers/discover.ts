@@ -23,7 +23,9 @@ export function createDiscoverHandler(
     if (
       profile.repositoryId !== repo.id ||
       profile.sourceCommit !== repo.head ||
-      profile.evidence.some((e) => !docs.some((d) => d.path === e.path))
+      profile.evidence.some(
+        (error) => !docs.some((doc) => doc.path === error.path),
+      )
     )
       throw new Error(ApplicationErrorCode.INVALID_PROFILE_EVIDENCE);
     store.profiles.put(

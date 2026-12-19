@@ -81,8 +81,8 @@ async function setup(
           executionMode: "manual",
         },
         pipeline: [],
-        approvals: pending.map((a) => ({
-          id: a.id,
+        approvals: pending.map((item) => ({
+          id: item.id,
           params: { command: "npm test" },
         })),
         analysis: null,

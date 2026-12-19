@@ -31,12 +31,12 @@ export function createEventRepository(db: DatabaseSync) {
           data: string;
           at: number;
         }[]
-      ).map((r) => ({
-        seq: r.seq,
-        taskId: r.task_id,
-        type: r.type,
-        data: JSON.parse(r.data),
-        at: r.at,
+      ).map((result) => ({
+        seq: result.seq,
+        taskId: result.task_id,
+        type: result.type,
+        data: JSON.parse(result.data),
+        at: result.at,
       }));
     },
   };

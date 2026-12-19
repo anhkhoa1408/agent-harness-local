@@ -28,7 +28,7 @@ export function ScreenshotLinks({
 }: {
   artifacts: { id: string; type: string }[];
 }) {
-  const shots = artifacts.filter((a) => a.type === "screenshot");
+  const shots = artifacts.filter((artifact) => artifact.type === "screenshot");
   if (!shots.length) return null;
 
   return (

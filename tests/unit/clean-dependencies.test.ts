@@ -4,7 +4,7 @@ const root = "/fixture/src";
 const audit = (sources: Record<string, string>) =>
   dependencyViolations(
     Object.fromEntries(
-      Object.entries(sources).map(([p, body]) => [`${root}/${p}`, body]),
+      Object.entries(sources).map(([path, body]) => [`${root}/${path}`, body]),
     ),
     root,
   );
@@ -56,7 +56,7 @@ test("type-only dependency cycles are rejected", () => {
     audit({
       "domain/a.ts": 'import type { B } from "./b"; export type A = B;',
       "domain/b.ts": 'import type { A } from "./a"; export type B = A;',
-    }).some((v) => v.startsWith("cycle:")),
+    }).some((value) => value.startsWith("cycle:")),
   ).toBe(true);
 });
 

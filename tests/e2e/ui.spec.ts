@@ -84,9 +84,9 @@ test("task detail omits redundant hints and evidence tabs have no vertical overf
 
     for (const name of ["Plan", "Tests", "Review", "Context"]) {
       await page.getByRole("tab", { name, exact: true }).click();
-      const dimensions = await tabs.evaluate((el) => ({
-        height: el.clientHeight,
-        content: el.scrollHeight,
+      const dimensions = await tabs.evaluate((element) => ({
+        height: element.clientHeight,
+        content: element.scrollHeight,
       }));
       expect(dimensions.content).toBeLessThanOrEqual(dimensions.height);
       await expect(
@@ -223,9 +223,9 @@ test("all screens fit mobile and desktop, including long evidence and independen
         ).toBeVisible();
         const timeline = page.getByRole("region", { name: "Sự kiện Timeline" });
         await expect(timeline.locator("strong")).toHaveCount(40);
-        const dimensions = await timeline.evaluate((el) => ({
-          height: el.clientHeight,
-          content: el.scrollHeight,
+        const dimensions = await timeline.evaluate((element) => ({
+          height: element.clientHeight,
+          content: element.scrollHeight,
         }));
         expect(dimensions.height).toBeLessThanOrEqual(width < 1100 ? 350 : 480);
         expect(dimensions.content).toBeGreaterThan(dimensions.height);
@@ -238,7 +238,7 @@ test("all screens fit mobile and desktop, including long evidence and independen
         await timeline.focus();
         await page.keyboard.press("End");
         await expect
-          .poll(() => timeline.evaluate((el) => el.scrollTop))
+          .poll(() => timeline.evaluate((element) => element.scrollTop))
           .toBeGreaterThan(0);
         expect(await heading.boundingBox()).toEqual(before);
         expect(
@@ -316,7 +316,7 @@ test("task controls stay disabled while a command is pending", async ({
   await cancel.click();
   await expect(cancel).toBeDisabled();
   await expect(page.getByRole("button", { name: "Duyệt plan" })).toBeDisabled();
-  await cancel.evaluate((el) => (el as HTMLButtonElement).click());
+  await cancel.evaluate((element) => (element as HTMLButtonElement).click());
   expect(count).toBe(1);
   release();
   await expect(cancel).toBeEnabled();

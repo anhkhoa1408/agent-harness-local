@@ -43,7 +43,9 @@ export function createTaskRepository(
     listTasks(): Task[] {
       return (
         db.prepare("SELECT body FROM tasks ORDER BY rowid DESC").all() as Row[]
-      ).map((r) => TaskSchema.parse(JSON.parse(r.body)));
+      ).map((recordBodyRow) =>
+        TaskSchema.parse(JSON.parse(recordBodyRow.body)),
+      );
     },
     updateTask(
       id: string,

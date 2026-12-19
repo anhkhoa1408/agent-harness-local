@@ -38,9 +38,9 @@ export class StoryService {
     const execution = this.getExecution(id);
 
     return (store.storyRuns.list() as StoryRun[]).filter(
-      (r) =>
-        r.featureId === id &&
-        r.planVersion === execution?.selection.planVersion,
+      (storyRun) =>
+        storyRun.featureId === id &&
+        storyRun.planVersion === execution?.selection.planVersion,
     );
   }
   validateStoryReplan(task: Task, plan: Plan) {
@@ -57,12 +57,14 @@ export class StoryService {
     );
   }
   getEffectiveTask(task: Task): Task {
-    const e = this.getExecution(task.id);
+    const execution = this.getExecution(task.id);
 
-    return e?.selection.mode === StoryMode.SHARED_PR
+    return execution?.selection.mode === StoryMode.SHARED_PR
       ? {
           ...task,
-          sourceCommit: e.aggregate ? task.sourceCommit : e.baselineCommit,
+          sourceCommit: execution.aggregate
+            ? task.sourceCommit
+            : execution.baselineCommit,
         }
       : task;
   }
@@ -72,17 +74,21 @@ export class StoryService {
     const plan = this.validation.plan(
       store.plans.get(planKey(task.id, task.planVersion)),
     );
-    const e = this.getExecution(task.id);
+    const execution = this.getExecution(task.id);
     if (
-      !e ||
-      e.selection.planVersion !== plan.version ||
-      e.selection.mode !== StoryMode.SHARED_PR
+      !execution ||
+      execution.selection.planVersion !== plan.version ||
+      execution.selection.mode !== StoryMode.SHARED_PR
     )
       return plan;
 
-    return e.aggregate
-      ? projectSelectedPlan(plan, e.selection)
-      : projectStoryPlan(plan, e.activeStoryId!, e.baselineCommit);
+    return execution.aggregate
+      ? projectSelectedPlan(plan, execution.selection)
+      : projectStoryPlan(
+          plan,
+          execution.activeStoryId!,
+          execution.baselineCommit,
+        );
   }
   assertEvidence(task: Task) {
     return assertEvidence(this.store, this, task);

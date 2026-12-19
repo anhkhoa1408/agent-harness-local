@@ -34,7 +34,7 @@ async function tail(path: string | undefined) {
 
 export async function failureEvidence(checks: CheckResult[]) {
   const failures = checks.filter(
-    (c) => c.status !== "passed" && c.status !== "not_applicable",
+    (check) => check.status !== "passed" && check.status !== "not_applicable",
   );
 
   return {

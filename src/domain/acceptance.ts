@@ -16,7 +16,7 @@ export function validatePlan(plan: Plan): string[] {
     if (
       !criterion.checkIds.length ||
       criterion.checkIds.some(
-        (id) => !plan.checks.some((c) => c.id === id && c.required),
+        (id) => !plan.checks.some((check) => check.id === id && check.required),
       )
     )
       errors.push(`missing_evidence:${criterion.id}`);
@@ -38,19 +38,24 @@ export function validatePlan(plan: Plan): string[] {
 
   const screenshots = plan.uiVerification?.screenshots ?? [];
   if (
-    new Set(screenshots.map((s) => s.id)).size !== screenshots.length ||
-    new Set(screenshots.map((s) => s.path)).size !== screenshots.length
+    new Set(screenshots.map((screenshot) => screenshot.id)).size !==
+      screenshots.length ||
+    new Set(screenshots.map((screenshot) => screenshot.path)).size !==
+      screenshots.length
   )
     errors.push("ui_duplicate_selection");
   const safePath = (path: string) =>
     !path.startsWith("/") &&
     !path.includes("\\") &&
-    !path.split("/").some((p) => p === ".." || p === "." || !p);
+    !path
+      .split("/")
+      .some((segment) => segment === ".." || segment === "." || !segment);
 
   for (const shot of screenshots) {
     if (
       !plan.checks.some(
-        (c) => c.id === shot.checkId && c.required && c.kind === "e2e",
+        (check) =>
+          check.id === shot.checkId && check.required && check.kind === "e2e",
       )
     )
       errors.push(`ui_e2e_required:${shot.id}`);
@@ -58,7 +63,8 @@ export function validatePlan(plan: Plan): string[] {
       shot.criterionIds.some(
         (id) =>
           !plan.criteria.some(
-            (c) => c.id === id && c.checkIds.includes(shot.checkId),
+            (criterion) =>
+              criterion.id === id && criterion.checkIds.includes(shot.checkId),
           ),
       )
     )
@@ -69,8 +75,10 @@ export function validatePlan(plan: Plan): string[] {
       (shot.referencePath &&
         (!safePath(shot.referencePath) ||
           !shot.referencePath.endsWith(".png"))) ||
-      screenshots.some((s) => s.referencePath === shot.path) ||
-      plan.checks.some((c) => c.reportPath === shot.path)
+      screenshots.some(
+        (screenshot) => screenshot.referencePath === shot.path,
+      ) ||
+      plan.checks.some((check) => check.reportPath === shot.path)
     )
       errors.push(`ui_path:${shot.id}`);
   }
@@ -86,7 +94,7 @@ export function validatePlan(plan: Plan): string[] {
     }
 
     if (visited.has(id)) return;
-    const step = plan.steps.find((s) => s.id === id);
+    const step = plan.steps.find((currentStep) => currentStep.id === id);
 
     if (!step) {
       errors.push(`unknown_dependency:${id}`);
@@ -100,7 +108,7 @@ export function validatePlan(plan: Plan): string[] {
     visited.add(id);
   }
 
-  plan.steps.forEach((s) => visit(s.id));
+  plan.steps.forEach((step) => visit(step.id));
 
   return [...new Set(errors)];
 }
@@ -129,48 +137,51 @@ export function acceptanceErrors(
   if (review.verdict !== "pass") errors.push("review_not_passed");
   if (
     review.findings.some(
-      (f) => f.severity !== "minor" && f.status !== "resolved",
+      (finding) =>
+        finding.severity !== "minor" && finding.status !== "resolved",
     )
   )
     errors.push("unresolved_findings");
 
-  for (const spec of plan.checks.filter((c) => c.required)) {
-    const matching = checks.filter((c) => c.id === spec.id);
+  for (const spec of plan.checks.filter((check) => check.required)) {
+    const matching = checks.filter((check) => check.id === spec.id);
     if (
       matching.length !== 1 ||
       !matching.every(
-        (c) =>
-          c.taskId === task.id &&
-          c.planVersion === plan.version &&
-          c.fingerprint === fingerprint &&
-          c.status === CheckStatus.PASSED &&
-          c.evidencePath,
+        (checkResult) =>
+          checkResult.taskId === task.id &&
+          checkResult.planVersion === plan.version &&
+          checkResult.fingerprint === fingerprint &&
+          checkResult.status === CheckStatus.PASSED &&
+          checkResult.evidencePath,
       )
     )
       errors.push(`required_check:${spec.id}`);
   }
 
   for (const criterion of plan.criteria) {
-    const matches = review.criteria.filter((c) => c.id === criterion.id);
+    const matches = review.criteria.filter(
+      (currentCriterion) => currentCriterion.id === criterion.id,
+    );
     if (
       matches.length !== 1 ||
-      !matches.every((c) => c.passed && c.evidence.trim())
+      !matches.every((match) => match.passed && match.evidence.trim())
     )
       errors.push(`criterion:${criterion.id}`);
   }
 
   for (const shot of plan.uiVerification?.screenshots ?? []) {
-    const matching = checks.filter((c) => c.id === `ui:${shot.id}`);
+    const matching = checks.filter((check) => check.id === `ui:${shot.id}`);
     if (
       matching.length !== 1 ||
       !matching.every(
-        (c) =>
-          c.taskId === task.id &&
-          c.planVersion === plan.version &&
-          c.fingerprint === fingerprint &&
-          c.status === CheckStatus.PASSED &&
-          c.evidencePath &&
-          c.imageEvidence?.length,
+        (checkResult) =>
+          checkResult.taskId === task.id &&
+          checkResult.planVersion === plan.version &&
+          checkResult.fingerprint === fingerprint &&
+          checkResult.status === CheckStatus.PASSED &&
+          checkResult.evidencePath &&
+          checkResult.imageEvidence?.length,
       )
     )
       errors.push(`required_ui:${shot.id}`);

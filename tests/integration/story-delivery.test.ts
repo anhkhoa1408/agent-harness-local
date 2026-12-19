@@ -21,13 +21,13 @@ import { aiStages } from "../../src/domain/contracts";
 import type { AgentClient } from "../../src/infrastructure/codex/client";
 
 async function fixture() {
-  const f = await createTempRepo({
+  const repository = await createTempRepo({
       "app.js": "original",
       "second.js": "original",
     }),
     dir = await mkdtemp(join(tmpdir(), "story-delivery-")),
     store = openStore(join(dir, "db"));
-  const repo = await inspectRepository(f.root, "main", null);
+  const repo = await inspectRepository(repository.root, "main", null);
   store.putRecord("repository", repo.id, repo);
   const created = store.createTask({
     ...taskFixture(),
@@ -35,26 +35,26 @@ async function fixture() {
     repositoryId: repo.id,
     splitIntoStories: true,
   });
-  await gitText(f.root, ["checkout", "-b", created.branch]);
+  await gitText(repository.root, ["checkout", "-b", created.branch]);
   const task = store.updateTask(
     created.id,
     0,
     {
       stage: "deliver",
       status: "running",
-      worktree: f.root,
+      worktree: repository.root,
       planVersion: 1,
       approvedPlanVersion: 1,
     },
     { type: "fixture", data: {} },
   );
   const plan = { ...storiesPlan(), taskId: task.id, sourceCommit: repo.head };
-  plan.checks = plan.checks.map((c) => ({
-    ...c,
+  plan.checks = plan.checks.map((check) => ({
+    ...check,
     executable: process.execPath,
     args: [
       "-e",
-      `const fs=require('fs');console.log('TAP version 13\\n1..1\\n'+(fs.readFileSync('${c.id === "second" ? "second.js" : "app.js"}','utf8')==='feature'?'ok':'not ok')+' 1 - works');`,
+      `const fs=require('fs');console.log('TAP version 13\\n1..1\\n'+(fs.readFileSync('${check.id === "second" ? "second.js" : "app.js"}','utf8')==='feature'?'ok':'not ok')+' 1 - works');`,
     ],
   }));
   store.putRecord("plan", `${task.id}:1`, plan);
@@ -100,9 +100,9 @@ async function fixture() {
           findings: [],
           criteria: context.plan.criteria.map(
             (
-              c: import("../../src/domain/contracts").Plan["criteria"][number],
+              criterion: import("../../src/domain/contracts").Plan["criteria"][number],
             ) => ({
-              id: c.id,
+              id: criterion.id,
               passed: true,
               evidence: "runner",
             }),
@@ -120,25 +120,25 @@ async function fixture() {
       adaptations: "",
     });
 
-  async function evidence(t = store.getTask(task.id)) {
+  async function evidence(currentTask = store.getTask(task.id)) {
     const effective = new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
-      }).getEffectiveTask(t),
-      p = new StoryService(store, {
+      }).getEffectiveTask(currentTask),
+      executionPlan = new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).getExecutionPlan(effective),
       fingerprint = await fingerprintWorktree(
-        f.root,
+        repository.root,
         [],
         effective.sourceCommit,
       );
     store.putRecord(
       "checks",
       task.id,
-      p.checks.map((c) => ({
-        id: c.id,
+      executionPlan.checks.map((check) => ({
+        id: check.id,
         taskId: task.id,
         planVersion: 1,
         fingerprint,
@@ -154,8 +154,8 @@ async function fixture() {
       planVersion: 1,
       fingerprint,
       findings: [],
-      criteria: p.criteria.map((c) => ({
-        id: c.id,
+      criteria: executionPlan.criteria.map((criterion) => ({
+        id: criterion.id,
         passed: true,
         evidence: "passed",
       })),
@@ -170,7 +170,7 @@ async function fixture() {
   }
 
   return {
-    f,
+    f: repository,
     dir,
     store,
     task,
@@ -179,7 +179,7 @@ async function fixture() {
     evidence,
     dispose: async () => {
       store.close();
-      await f.dispose();
+      await repository.dispose();
       await rm(dir, { recursive: true, force: true });
     },
   };
@@ -190,7 +190,7 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
 
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
-    const a = await createStoryCheckpoint(
+    const storyCheckpoint = await createStoryCheckpoint(
       x.store,
       x.dir,
       await x.evidence(),
@@ -210,15 +210,15 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
         fingerprintWorktree: fingerprintStoryWorktree,
       }).getCheckpointContext(await x.evidence()),
     );
-    expect(retry.commit).toBe(a.commit);
-    expect(await readFile(a.checkpointPath, "utf8")).toContain(
+    expect(retry.commit).toBe(storyCheckpoint.commit);
+    expect(await readFile(storyCheckpoint.checkpointPath, "utf8")).toContain(
       '"storyId": "A"',
     );
     expect(x.store.getRecord("delivery", x.task.id)).toBeNull();
     const next = new StoryService(x.store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
-    }).completeSharedStory(x.task, a);
+    }).completeSharedStory(x.task, storyCheckpoint);
     expect(next.status).toBe("paused");
     expect(
       new StoryService(x.store, {
@@ -227,7 +227,7 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
       }).getExecution(x.task.id)?.activeStoryId,
     ).toBe("B");
     await writeFile(join(x.f.root, "second.js"), "feature");
-    const b = await createStoryCheckpoint(
+    const currentStoryCheckpoint = await createStoryCheckpoint(
       x.store,
       x.dir,
       await x.evidence(),
@@ -237,11 +237,11 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
         fingerprintWorktree: fingerprintStoryWorktree,
       }).getCheckpointContext(await x.evidence()),
     );
-    expect(b.commit).not.toBe(a.commit);
+    expect(currentStoryCheckpoint.commit).not.toBe(storyCheckpoint.commit);
     new StoryService(x.store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
-    }).completeSharedStory(x.store.getTask(x.task.id), b);
+    }).completeSharedStory(x.store.getTask(x.task.id), currentStoryCheckpoint);
     expect(
       new StoryService(x.store, {
         readGit: readStoryGit,
@@ -254,17 +254,20 @@ test("two checkpoint commits on same branch; aggregate verify/review before sing
         fingerprintWorktree: fingerprintStoryWorktree,
       })
         .listStoryRuns(x.task.id)
-        .every((r) => r.state === "completed"),
+        .every((storyRun) => storyRun.state === "completed"),
     ).toBe(true);
     const handlers = createHandlers(x.store, x.fake, x.dir),
-      t = x.store.getTask(x.task.id);
-    expect((await handlers.verify(t, new AbortController().signal)).stage).toBe(
-      "review",
+      currentTask = x.store.getTask(x.task.id);
+    expect(
+      (await handlers.verify(currentTask, new AbortController().signal)).stage,
+    ).toBe("review");
+    expect(
+      (await handlers.review(currentTask, new AbortController().signal)).stage,
+    ).toBe("deliver");
+    const delivery = await handlers.deliver(
+      currentTask,
+      new AbortController().signal,
     );
-    expect((await handlers.review(t, new AbortController().signal)).stage).toBe(
-      "deliver",
-    );
-    const delivery = await handlers.deliver(t, new AbortController().signal);
     expect(delivery.status).toBe("completed");
     expect(
       await gitText(x.f.root, [
@@ -317,12 +320,12 @@ test("later story regression fails aggregate checks and blocks final delivery", 
     );
     await writeFile(join(x.f.root, "app.js"), "broken");
     const handlers = createHandlers(x.store, x.fake, x.dir),
-      t = x.store.getTask(x.task.id);
-    expect((await handlers.verify(t, new AbortController().signal)).stage).toBe(
-      "repair",
-    );
+      currentTask = x.store.getTask(x.task.id);
+    expect(
+      (await handlers.verify(currentTask, new AbortController().signal)).stage,
+    ).toBe("repair");
     await expect(
-      handlers.deliver(t, new AbortController().signal),
+      handlers.deliver(currentTask, new AbortController().signal),
     ).rejects.toThrow();
     expect(x.store.getRecord("delivery", x.task.id)).toBeNull();
   } finally {
@@ -334,29 +337,29 @@ test("stale story evidence and unowned changes cannot checkpoint", async () => {
 
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
-    const t = await x.evidence();
-    x.store.putRecord("story-evidence", t.id, {
+    const task = await x.evidence();
+    x.store.putRecord("story-evidence", task.id, {
       storyId: "B",
       planVersion: 1,
-      baselineCommit: t.sourceCommit,
+      baselineCommit: task.sourceCommit,
     });
     await expect(
       (async () =>
         createStoryCheckpoint(
           x.store,
           x.dir,
-          t,
+          task,
           new AbortController().signal,
           new StoryService(x.store, {
             readGit: readStoryGit,
             fingerprintWorktree: fingerprintStoryWorktree,
-          }).getCheckpointContext(t),
+          }).getCheckpointContext(task),
         ))(),
     ).rejects.toThrow("stale_story_evidence");
     new StoryService(x.store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
-    }).recordEvidence(t);
+    }).recordEvidence(task);
     await writeFile(join(x.f.root, "second.js"), "unowned");
     await x.evidence();
     await expect(
@@ -364,12 +367,12 @@ test("stale story evidence and unowned changes cannot checkpoint", async () => {
         createStoryCheckpoint(
           x.store,
           x.dir,
-          t,
+          task,
           new AbortController().signal,
           new StoryService(x.store, {
             readGit: readStoryGit,
             fingerprintWorktree: fingerprintStoryWorktree,
-          }).getCheckpointContext(t),
+          }).getCheckpointContext(task),
         ))(),
     ).rejects.toThrow("scope_changed");
   } finally {
@@ -381,7 +384,7 @@ test("crash after commit is reconciled without duplicate and each report is reta
 
   try {
     await writeFile(join(x.f.root, "app.js"), "feature");
-    const t = await x.evidence();
+    const currentTask = await x.evidence();
     let lost = false;
     const failing = new Proxy(x.store, {
       get(target, key) {
@@ -407,32 +410,32 @@ test("crash after commit is reconciled without duplicate and each report is reta
       createStoryCheckpoint(
         failing,
         x.dir,
-        t,
+        currentTask,
         new AbortController().signal,
         new StoryService(failing, {
           readGit: readStoryGit,
           fingerprintWorktree: fingerprintStoryWorktree,
-        }).getCheckpointContext(t),
+        }).getCheckpointContext(currentTask),
       ),
     ).rejects.toThrow("crash_after_commit");
     const head = await gitText(x.f.root, ["rev-parse", "HEAD"]);
-    const a = await createStoryCheckpoint(
+    const storyCheckpoint = await createStoryCheckpoint(
       x.store,
       x.dir,
-      t,
+      currentTask,
       new AbortController().signal,
       new StoryService(x.store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
-      }).getCheckpointContext(t),
+      }).getCheckpointContext(currentTask),
     );
-    expect(a.commit).toBe(head);
+    expect(storyCheckpoint.commit).toBe(head);
     new StoryService(x.store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
-    }).completeSharedStory(x.task, a);
+    }).completeSharedStory(x.task, storyCheckpoint);
     await writeFile(join(x.f.root, "second.js"), "feature");
-    const b = await createStoryCheckpoint(
+    const currentStoryCheckpoint = await createStoryCheckpoint(
       x.store,
       x.dir,
       await x.evidence(),
@@ -449,8 +452,12 @@ test("crash after commit is reconciled without duplicate and each report is reta
         `${x.task.sourceCommit}..HEAD`,
       ]),
     ).toBe("2");
-    const first = JSON.parse(await readFile(a.checkpointPath, "utf8")),
-      second = JSON.parse(await readFile(b.checkpointPath, "utf8"));
+    const first = JSON.parse(
+        await readFile(storyCheckpoint.checkpointPath, "utf8"),
+      ),
+      second = JSON.parse(
+        await readFile(currentStoryCheckpoint.checkpointPath, "utf8"),
+      );
     expect(first.reportPath).not.toBe(second.reportPath);
     expect(await readFile(first.reportPath, "utf8")).toContain("First works");
   } finally {
@@ -522,14 +529,14 @@ test("single shared PR after all checkpoints reconciles lost response", async ()
     await gitText(x.f.root, ["remote", "add", "origin", remote]);
     const repo = await inspectRepository(x.f.root, "main", "origin");
     x.store.putRecord("repository", x.task.repositoryId, repo);
-    const t = await x.evidence();
+    const currentTask = await x.evidence();
     let created = 0,
       pr: null | { url: string; headCommit: string } = null;
     const send = createDelivery(x.store, x.dir, {
       plan: new StoryService(x.store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
-      }).getExecutionPlan(t),
+      }).getExecutionPlan(currentTask),
       repositoryName: () => "test/repo",
       github: {
         findPullRequest: async () => pr,
@@ -544,10 +551,13 @@ test("single shared PR after all checkpoints reconciles lost response", async ()
       },
     });
     await expect(
-      send({ ...t, deliveryMode: "github" }, new AbortController().signal),
+      send(
+        { ...currentTask, deliveryMode: "github" },
+        new AbortController().signal,
+      ),
     ).rejects.toThrow("lost_response");
     const result = await send(
-      { ...t, deliveryMode: "github" },
+      { ...currentTask, deliveryMode: "github" },
       new AbortController().signal,
     );
     expect(created).toBe(1);
@@ -610,7 +620,7 @@ test("replanned checkpoint preserves a usable artifact link to its original vers
       fingerprintWorktree: fingerprintStoryWorktree,
     })
       .listStoryRuns(x.task.id)
-      .find((r) => r.storyId === "A")!;
+      .find((storyRun) => storyRun.storyId === "A")!;
     expect(
       x.store.getRecord("artifact", run.checkpointArtifactId!),
     ).not.toBeNull();
@@ -619,7 +629,7 @@ test("replanned checkpoint preserves a usable artifact link to its original vers
   }
 });
 test("next story prepares its own repository instructions without resetting repair count", async () => {
-  const f = await createTempRepo({
+  const repository = await createTempRepo({
     "first/app.js": "original",
     "first/AGENTS.md": "First scope instructions",
     "second/app.js": "original",
@@ -629,7 +639,7 @@ test("next story prepares its own repository instructions without resetting repa
     store = openStore(join(dir, "db"));
 
   try {
-    const repo = await inspectRepository(f.root, "main", null);
+    const repo = await inspectRepository(repository.root, "main", null);
     store.putRecord("repository", repo.id, repo);
     const created = store.createTask({
       ...taskFixture(),
@@ -637,7 +647,7 @@ test("next story prepares its own repository instructions without resetting repa
       sourceCommit: repo.head,
       splitIntoStories: true,
     });
-    let t = store.updateTask(
+    let task = store.updateTask(
       created.id,
       0,
       {
@@ -648,15 +658,15 @@ test("next story prepares its own repository instructions without resetting repa
       },
       { type: "fixture", data: {} },
     );
-    const plan = { ...storiesPlan(), taskId: t.id, sourceCommit: repo.head };
+    const plan = { ...storiesPlan(), taskId: task.id, sourceCommit: repo.head };
     plan.steps[0].files = ["first/app.js"];
     plan.steps[1].files = ["second/app.js"];
-    store.putRecord("plan", `${t.id}:1`, plan);
+    store.putRecord("plan", `${task.id}:1`, plan);
     new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).approveStorySelection(
-      t,
+      task,
       StorySelectionSchema.parse({
         planVersion: 1,
         storyIds: ["A", "B"],
@@ -664,7 +674,7 @@ test("next story prepares its own repository instructions without resetting repa
       }),
     );
     for (const stage of aiStages)
-      store.putRecord("bundle", `${t.id}:${stage}`, {
+      store.putRecord("bundle", `${task.id}:${stage}`, {
         stage,
         files: [],
         hash: "frozen",
@@ -672,15 +682,15 @@ test("next story prepares its own repository instructions without resetting repa
       });
     const fake = {} as AgentClient,
       handlers = createHandlers(store, fake, dir);
-    await handlers.prepare(t, new AbortController().signal);
-    t = store.getTask(t.id);
-    await writeFile(join(t.worktree!, "first/app.js"), "feature");
+    await handlers.prepare(task, new AbortController().signal);
+    task = store.getTask(task.id);
+    await writeFile(join(task.worktree!, "first/app.js"), "feature");
     const effective = new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
-      }).getEffectiveTask(t),
+      }).getEffectiveTask(task),
       fingerprint = await fingerprintWorktree(
-        t.worktree!,
+        task.worktree!,
         [],
         effective.sourceCommit,
       ),
@@ -690,10 +700,10 @@ test("next story prepares its own repository instructions without resetting repa
       }).getExecutionPlan(effective);
     store.putRecord(
       "checks",
-      t.id,
-      projected.checks.map((c) => ({
-        id: c.id,
-        taskId: t.id,
+      task.id,
+      projected.checks.map((check) => ({
+        id: check.id,
+        taskId: task.id,
         planVersion: 1,
         fingerprint,
         status: "passed",
@@ -703,13 +713,13 @@ test("next story prepares its own repository instructions without resetting repa
         reason: null,
       })),
     );
-    store.putRecord("review", t.id, {
-      taskId: t.id,
+    store.putRecord("review", task.id, {
+      taskId: task.id,
       planVersion: 1,
       fingerprint,
       findings: [],
-      criteria: projected.criteria.map((c) => ({
-        id: c.id,
+      criteria: projected.criteria.map((criterion) => ({
+        id: criterion.id,
         passed: true,
         evidence: "runner",
       })),
@@ -720,8 +730,8 @@ test("next story prepares its own repository instructions without resetting repa
       fingerprintWorktree: fingerprintStoryWorktree,
     }).recordEvidence(effective);
     store.updateTask(
-      t.id,
-      t.revision,
+      task.id,
+      task.revision,
       { repairCount: 1 },
       { type: "repair", data: {} },
     );
@@ -738,23 +748,23 @@ test("next story prepares its own repository instructions without resetting repa
     const next = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
-    }).completeSharedStory(t, checkpoint);
+    }).completeSharedStory(task, checkpoint);
     expect(next.stage).toBe("prepare");
     expect(
       (
         await handlers.prepare(
-          store.getTask(t.id),
+          store.getTask(task.id),
           new AbortController().signal,
         )
       ).stage,
     ).toBe("implement");
     expect(
-      JSON.stringify(store.getRecord("bundle", `${t.id}:implement`)),
+      JSON.stringify(store.getRecord("bundle", `${task.id}:implement`)),
     ).toContain("Second scope instructions");
-    expect(store.getTask(t.id).repairCount).toBe(1);
+    expect(store.getTask(task.id).repairCount).toBe(1);
   } finally {
     store.close();
-    await f.dispose();
+    await repository.dispose();
     await rm(dir, { recursive: true, force: true });
   }
 });

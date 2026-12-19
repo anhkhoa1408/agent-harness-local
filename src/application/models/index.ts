@@ -49,7 +49,9 @@ export class ModelService {
     const catalog = await this.catalog.listModels();
     if (
       !catalog.some(
-        (m) => m.id === parent.model && m.efforts.includes(parent.effort),
+        (modelInfo) =>
+          modelInfo.id === parent.model &&
+          modelInfo.efforts.includes(parent.effort),
       )
     )
       throw new Error(ApplicationErrorCode.PARENT_MODEL_UNAVAILABLE);

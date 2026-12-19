@@ -63,8 +63,8 @@ export class PlanService {
     const store = this.store;
 
     return (store.planComments.list() as PlanComment[])
-      .filter((c) => c.taskId === taskId)
-      .sort((a, b) => a.at - b.at);
+      .filter((planComment) => planComment.taskId === taskId)
+      .sort((left, right) => left.at - right.at);
   }
   private editablePlan(taskId: string, version: number) {
     const store = this.store;
@@ -94,9 +94,9 @@ export class PlanService {
       const { task, plan } = this.editablePlan(taskId, input.version);
       const targets = [
         "general",
-        ...plan.steps.map((s) => `step:${s.id}`),
-        ...plan.criteria.map((c) => `criterion:${c.id}`),
-        ...plan.checks.map((c) => `check:${c.id}`),
+        ...plan.steps.map((step) => `step:${step.id}`),
+        ...plan.criteria.map((criterion) => `criterion:${criterion.id}`),
+        ...plan.checks.map((check) => `check:${check.id}`),
       ];
       if (!targets.includes(input.target))
         throw new Error(ApplicationErrorCode.INVALID_COMMENT_TARGET);
@@ -124,7 +124,11 @@ export class PlanService {
 
     return store.atomic(() => {
       const { task } = this.editablePlan(taskId, version);
-      if (!this.planComments(taskId).some((c) => c.version === version))
+      if (
+        !this.planComments(taskId).some(
+          (planComment) => planComment.version === version,
+        )
+      )
         throw new Error(ApplicationErrorCode.PLAN_FEEDBACK_REQUIRED);
 
       return store.tasks.update(

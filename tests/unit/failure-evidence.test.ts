@@ -32,7 +32,10 @@ test("repair receives only failing checks and bounded tails of logs, preserving 
         reason: "wrong layout",
       },
     ]);
-    expect(result.checks.map((c) => c.id)).toEqual(["unit", "ui:desktop"]);
+    expect(result.checks.map((check) => check.id)).toEqual([
+      "unit",
+      "ui:desktop",
+    ]);
     expect(result.checks[0].stdoutExcerpt?.length).toBeLessThanOrEqual(2000);
     expect(result.checks[0].stdoutExcerpt).toContain(
       "specific assertion failed",
@@ -46,8 +49,8 @@ test("repair receives only failing checks and bounded tails of logs, preserving 
 });
 
 test("repair evidence keeps six failing checks and counts omitted failures", async () => {
-  const failed = Array.from({ length: 8 }, (_, i) => ({
-    id: String(i),
+  const failed = Array.from({ length: 8 }, (_, index) => ({
+    id: String(index),
     taskId: "task",
     planVersion: 1,
     fingerprint: "snap",

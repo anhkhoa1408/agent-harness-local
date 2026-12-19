@@ -20,13 +20,19 @@ export function visualChecks(
 ): CheckResult[] {
   if (
     verdict.screenshots.length !== shots.length ||
-    new Set(verdict.screenshots.map((s) => s.id)).size !== shots.length ||
-    shots.some((s) => !verdict.screenshots.some((v) => v.id === s.id))
+    new Set(verdict.screenshots.map((screenshot) => screenshot.id)).size !==
+      shots.length ||
+    shots.some(
+      (shot) =>
+        !verdict.screenshots.some((screenshot) => screenshot.id === shot.id),
+    )
   )
     throw new Error(ApplicationErrorCode.UI_VERDICT_INCOMPLETE);
 
   return shots.map((shot) => {
-    const finding = verdict.screenshots.find((s) => s.id === shot.id)!;
+    const finding = verdict.screenshots.find(
+      (screenshot) => screenshot.id === shot.id,
+    )!;
 
     return {
       id: `ui:${shot.id}`,

@@ -48,7 +48,7 @@ export function resolveModel(
 ): ModelChoice {
   const configured = task[stage] ?? defaults[stage] ?? defaultModels()[stage];
   const choice = { model: configured.model, effort: stageEffort(stage) };
-  const model = catalog.find((m) => m.id === choice.model);
+  const model = catalog.find((modelInfo) => modelInfo.id === choice.model);
   if (!model) throw new Error(`model_unavailable: ${choice.model}`);
   if (!model.efforts.includes(choice.effort))
     throw new Error(`effort_unavailable: ${choice.effort}`);

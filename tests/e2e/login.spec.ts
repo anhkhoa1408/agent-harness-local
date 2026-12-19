@@ -117,7 +117,9 @@ test("expired login keeps visitor on login and allows retry", async ({
   );
   await expect(button).toBeEnabled();
   await expect(page).toHaveURL(/\/login$/);
-  for (const popup of context.pages().filter((p) => p !== page))
+  for (const popup of context
+    .pages()
+    .filter((currentPage) => currentPage !== page))
     await popup.close();
 });
 

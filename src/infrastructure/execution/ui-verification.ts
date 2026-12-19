@@ -20,7 +20,7 @@ export async function clearScreenshots(
   checkId: string,
 ) {
   for (const shot of plan.uiVerification?.screenshots.filter(
-    (s) => s.checkId === checkId,
+    (screenshot) => screenshot.checkId === checkId,
   ) ?? []) {
     if (await gitText(root, ["ls-files", "--", shot.path]))
       throw new Error(ExecutionErrorCode.SCREENSHOT_OVERWRITES_SOURCE);
@@ -64,7 +64,11 @@ export async function collectScreenshots(
   const result: ScreenshotEvidence[] = [];
 
   for (const shot of plan.uiVerification?.screenshots ?? []) {
-    if (!checks.some((c) => c.id === shot.checkId && c.status === "passed"))
+    if (
+      !checks.some(
+        (check) => check.id === shot.checkId && check.status === "passed",
+      )
+    )
       throw new Error(ExecutionErrorCode.UI_E2E_NOT_PASSED);
     const actual = await png(await contained(root, shot.path));
     if (
@@ -98,7 +102,9 @@ export async function collectScreenshots(
 }
 
 export async function verifyImageEvidence(checks: CheckResult[]) {
-  for (const check of checks.filter((c) => c.id.startsWith("ui:"))) {
+  for (const check of checks.filter((currentCheck) =>
+    currentCheck.id.startsWith("ui:"),
+  )) {
     if (!check.imageEvidence?.length)
       throw new Error(ExecutionErrorCode.UI_EVIDENCE_MISSING);
 

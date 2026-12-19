@@ -15,7 +15,10 @@ export type CheckResult = {
 
 export function evidenceExclusions(plan: Plan) {
   return [
-    ...plan.checks.flatMap((c) => (c.reportPath ? [c.reportPath] : [])),
-    ...(plan.uiVerification?.screenshots.map((s) => s.path) ?? []),
+    ...plan.checks.flatMap((check) =>
+      check.reportPath ? [check.reportPath] : [],
+    ),
+    ...(plan.uiVerification?.screenshots.map((screenshot) => screenshot.path) ??
+      []),
   ];
 }

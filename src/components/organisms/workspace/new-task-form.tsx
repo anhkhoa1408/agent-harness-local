@@ -33,9 +33,9 @@ export function NewTaskForm({
           required
           disabled={busy}
           placeholder="Chọn repo"
-          options={repos.map((r) => ({
-            value: r.id,
-            label: `${r.root.split("/").pop()} · ${r.baseBranch}`,
+          options={repos.map((repository) => ({
+            value: repository.id,
+            label: `${repository.root.split("/").pop()} · ${repository.baseBranch}`,
           }))}
         />
       </FormField>

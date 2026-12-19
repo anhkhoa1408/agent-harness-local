@@ -32,8 +32,8 @@ export function RepositoryManager({
     try {
       await onRemove(repo);
       setSelectedId(null);
-    } catch (e) {
-      setError(String(e));
+    } catch (currentError) {
+      setError(String(currentError));
     } finally {
       setBusy(false);
     }

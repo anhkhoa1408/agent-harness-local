@@ -18,17 +18,19 @@ export function processPlanControl(
   storyService: StoryService,
   planService: PlanService,
   task: Task,
-  c: ControlCommand,
+  controlCommand: ControlCommand,
   validation: ValidationPort,
   runtime: RuntimePort,
 ) {
-  if (c.kind === "approve") {
+  if (controlCommand.kind === "approve") {
     const plan = validation.plan(
       store.plans.get(planKey(task.id, task.planVersion)),
     );
-    const version = (c.payload as { version: number })?.version;
+    const version = (controlCommand.payload as { version: number })?.version;
     if (
-      planService.planComments(task.id).some((c) => c.version === plan.version)
+      planService
+        .planComments(task.id)
+        .some((planComment) => planComment.version === plan.version)
     )
       throw new Error(ApplicationErrorCode.PLAN_FEEDBACK_REQUIRES_REVISION);
     const approved = approvePlan(task, plan, version);
@@ -36,7 +38,7 @@ export function processPlanControl(
       if (task.splitIntoStories)
         storyService.approveStorySelection(
           task,
-          (c.payload as { selection: StorySelection }).selection,
+          (controlCommand.payload as { selection: StorySelection }).selection,
         );
       store.tasks.update(
         task.id,
@@ -49,18 +51,19 @@ export function processPlanControl(
         },
         event(EventType.PLAN_APPROVED, {
           version,
-          selection: (c.payload as { selection?: unknown }).selection,
+          selection: (controlCommand.payload as { selection?: unknown })
+            .selection,
         }),
       );
     });
-  } else if (c.kind === "comment") {
-    planService.addPlanComment(task.id, c.payload);
-  } else if (c.kind === "revise") {
-    planService.requestPlanRevision(task.id, c.payload);
-  } else if (c.kind === "answer") {
+  } else if (controlCommand.kind === "comment") {
+    planService.addPlanComment(task.id, controlCommand.payload);
+  } else if (controlCommand.kind === "revise") {
+    planService.requestPlanRevision(task.id, controlCommand.payload);
+  } else if (controlCommand.kind === "answer") {
     if (task.status !== TaskStatus.WAITING_INPUT)
       throw new Error(DomainErrorCode.INVALID_STATUS);
-    const answer = (c.payload as { answer: string })?.answer;
+    const answer = (controlCommand.payload as { answer: string })?.answer;
     if (typeof answer !== "string" || !answer.trim())
       throw new Error(ApplicationErrorCode.ANSWER_REQUIRED);
     store.atomic(() => {

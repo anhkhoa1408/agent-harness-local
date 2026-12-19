@@ -20,10 +20,10 @@ const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=";
 
 async function fixture(ui = false, pass = true) {
-  const f = await createTempRepo({ "app.js": "source" });
+  const repository = await createTempRepo({ "app.js": "source" });
   const dir = await mkdtemp(join(tmpdir(), "stage-gates-"));
   const store = openStore(join(dir, "db"));
-  const repo = await inspectRepository(f.root, "main", null);
+  const repo = await inspectRepository(repository.root, "main", null);
   store.putRecord("repository", repo.id, repo);
   const initial = store.createTask({
     ...taskFixture(),
@@ -34,7 +34,7 @@ async function fixture(ui = false, pass = true) {
     initial.id,
     initial.revision,
     {
-      worktree: f.root,
+      worktree: repository.root,
       planVersion: 1,
       approvedPlanVersion: 1,
       stage: "verify",
@@ -42,7 +42,7 @@ async function fixture(ui = false, pass = true) {
     },
     { type: "fixture", data: {} },
   );
-  await mkdir(join(f.root, "evidence"));
+  await mkdir(join(repository.root, "evidence"));
   const plan = planFixture({
     taskId: task.id,
     sourceCommit: repo.head,
@@ -130,7 +130,7 @@ async function fixture(ui = false, pass = true) {
   };
 
   return {
-    f,
+    f: repository,
     dir,
     store,
     repo,
@@ -143,36 +143,36 @@ async function fixture(ui = false, pass = true) {
     },
     dispose: async () => {
       store.close();
-      await f.dispose();
+      await repository.dispose();
       await rm(dir, { recursive: true, force: true });
     },
   };
 }
 
 test("verify without selected UI screenshots stays runner-only", async () => {
-  const f = await fixture();
+  const setup = await fixture();
 
   try {
     expect(
-      await f.handlers.verify(f.task, new AbortController().signal),
+      await setup.handlers.verify(setup.task, new AbortController().signal),
     ).toMatchObject({ stage: "review", status: "queued" });
-    expect(f.calls).toHaveLength(0);
+    expect(setup.calls).toHaveLength(0);
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test.each(["missing", "malformed"])(
   "a failed test command with %s JUnit goes to repair and preserves stderr",
   async (report) => {
-    const f = await fixture();
+    const setup = await fixture();
 
     try {
-      f.store.putRecord("plan", `${f.task.id}:1`, {
-        ...f.plan,
+      setup.store.putRecord("plan", `${setup.task.id}:1`, {
+        ...setup.plan,
         checks: [
           {
-            ...f.plan.checks[0],
+            ...setup.plan.checks[0],
             reportPath: "evidence/junit.xml",
             reportFormat: "junit",
             args: [
@@ -183,52 +183,55 @@ test.each(["missing", "malformed"])(
         ],
       });
       expect(
-        await f.handlers.verify(f.task, new AbortController().signal),
+        await setup.handlers.verify(setup.task, new AbortController().signal),
       ).toMatchObject({ stage: "repair", status: "queued" });
-      const checks = f.store.getRecord("checks", f.task.id) as CheckResult[];
+      const checks = setup.store.getRecord(
+        "checks",
+        setup.task.id,
+      ) as CheckResult[];
       expect(checks[0]).toMatchObject({ status: "failed", exitCode: 1 });
       const evidence = await failureEvidence(checks);
       expect(evidence.checks[0].stderrExcerpt).toContain(
         "Cannot find module: approved test runner",
       );
     } finally {
-      await f.dispose();
+      await setup.dispose();
     }
   },
 );
 
 test("a successful command without required JUnit stays blocked", async () => {
-  const f = await fixture();
+  const setup = await fixture();
 
   try {
-    f.store.putRecord("plan", `${f.task.id}:1`, {
-      ...f.plan,
+    setup.store.putRecord("plan", `${setup.task.id}:1`, {
+      ...setup.plan,
       checks: [
         {
-          ...f.plan.checks[0],
+          ...setup.plan.checks[0],
           reportPath: "evidence/junit.xml",
           reportFormat: "junit",
         },
       ],
     });
     expect(
-      await f.handlers.verify(f.task, new AbortController().signal),
+      await setup.handlers.verify(setup.task, new AbortController().signal),
     ).toMatchObject({ stage: "verify", status: "blocked" });
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("an optional blocked check does not prevent a required failed check from being repaired", async () => {
-  const f = await fixture(false, false);
+  const setup = await fixture(false, false);
 
   try {
-    f.store.putRecord("plan", `${f.task.id}:1`, {
-      ...f.plan,
+    setup.store.putRecord("plan", `${setup.task.id}:1`, {
+      ...setup.plan,
       checks: [
-        ...f.plan.checks,
+        ...setup.plan.checks,
         {
-          ...f.plan.checks[0],
+          ...setup.plan.checks[0],
           id: "legacy",
           required: false,
           reportPath: "evidence/legacy.xml",
@@ -238,40 +241,40 @@ test("an optional blocked check does not prevent a required failed check from be
       ],
     });
     expect(
-      await f.handlers.verify(f.task, new AbortController().signal),
+      await setup.handlers.verify(setup.task, new AbortController().signal),
     ).toMatchObject({ stage: "repair", status: "queued" });
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("UI verify makes one read-only compact image assignment and routes visual failure to repair", async () => {
-  const f = await fixture(true);
+  const setup = await fixture(true);
 
   try {
-    const result = await f.handlers.verify(
-      f.task,
+    const result = await setup.handlers.verify(
+      setup.task,
       new AbortController().signal,
     );
     expect(result).toMatchObject({ stage: "review" });
-    expect(f.store.getRecord("checks", f.task.id)).toMatchObject([
+    expect(setup.store.getRecord("checks", setup.task.id)).toMatchObject([
       { id: "feature-unit", status: "passed" },
       { id: "ui:desktop", status: "passed" },
     ]);
-    expect(f.calls).toHaveLength(1);
-    expect(f.calls[0].write).toBe(false);
-    const packet = JSON.parse(f.calls[0].prompt);
+    expect(setup.calls).toHaveLength(1);
+    expect(setup.calls[0].write).toBe(false);
+    const packet = JSON.parse(setup.calls[0].prompt);
     expect(packet.screenshots[0].actual.path).toContain("/ui/");
     expect(packet).not.toHaveProperty("plan");
     expect(packet).not.toHaveProperty("diff");
-    expect(f.calls[0].delegation?.stage).toBe("verify");
-    f.failVisual();
+    expect(setup.calls[0].delegation?.stage).toBe("verify");
+    setup.failVisual();
     expect(
-      await f.handlers.verify(f.task, new AbortController().signal),
+      await setup.handlers.verify(setup.task, new AbortController().signal),
     ).toMatchObject({ stage: "repair" });
     expect(
-      await f.handlers.verify(
-        { ...f.task, repairCount: 8 },
+      await setup.handlers.verify(
+        { ...setup.task, repairCount: 8 },
         new AbortController().signal,
       ),
     ).toMatchObject({
@@ -280,62 +283,68 @@ test("UI verify makes one read-only compact image assignment and routes visual f
       reason: null,
     });
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("E2E failure avoids image AI and missing screenshot blocks handoff", async () => {
-  const f = await fixture(true, false);
+  const setup = await fixture(true, false);
 
   try {
     expect(
-      await f.handlers.verify(
-        { ...f.task, repairCount: 3 },
+      await setup.handlers.verify(
+        { ...setup.task, repairCount: 3 },
         new AbortController().signal,
       ),
     ).toMatchObject({ stage: "repair" });
-    expect(f.calls).toHaveLength(0);
+    expect(setup.calls).toHaveLength(0);
     const missing: Plan = {
-      ...f.plan,
+      ...setup.plan,
       checks: [
         {
-          ...f.plan.checks[0],
+          ...setup.plan.checks[0],
           args: ["-e", "console.log('TAP version 13\\n1..1\\nok 1 - UI')"],
         },
       ],
     };
-    f.store.putRecord("plan", `${f.task.id}:1`, missing);
+    setup.store.putRecord("plan", `${setup.task.id}:1`, missing);
     expect(
-      await f.handlers.verify(f.task, new AbortController().signal),
+      await setup.handlers.verify(setup.task, new AbortController().signal),
     ).toMatchObject({ stage: "verify", status: "blocked" });
-    expect(f.calls).toHaveLength(0);
+    expect(setup.calls).toHaveLength(0);
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("prepare synchronizes origin, invalidates old plan and retries with the same worktree after new approval", async () => {
-  const f = await fixture();
+  const setup = await fixture();
   const origin = await createTempRepo({ "app.js": "source" });
 
   try {
     // Use the source repository as the local origin so histories match exactly.
-    await gitText(f.f.root, ["remote", "add", "origin", origin.root]);
-    await gitText(origin.root, ["fetch", f.f.root, "main"]);
+    await gitText(setup.f.root, ["remote", "add", "origin", origin.root]);
+    await gitText(origin.root, ["fetch", setup.f.root, "main"]);
     await gitText(origin.root, ["reset", "--hard", "FETCH_HEAD"]);
     await writeFile(join(origin.root, "app.js"), "new base");
     await gitText(origin.root, ["commit", "-am", "remote update"]);
-    f.store.putRecord("repository", f.repo.id, { ...f.repo, remote: "origin" });
-    const task = { ...f.task, worktree: null, stage: "prepare" as const };
-    const result = await f.handlers.prepare(task, new AbortController().signal);
+    setup.store.putRecord("repository", setup.repo.id, {
+      ...setup.repo,
+      remote: "origin",
+    });
+    const task = { ...setup.task, worktree: null, stage: "prepare" as const };
+    const result = await setup.handlers.prepare(
+      task,
+      new AbortController().signal,
+    );
     expect(result).toMatchObject({ stage: "discover", status: "queued" });
-    const updated = f.store.getTask(task.id);
+    const updated = setup.store.getTask(task.id);
     expect(updated.approvedPlanVersion).toBeNull();
     expect(updated.sourceCommit).toBe(
       await gitText(origin.root, ["rev-parse", "HEAD"]),
     );
     expect(updated.worktree).toContain("/worktrees/");
-    expect(f.calls).toHaveLength(0);
+    expect(setup.calls).toHaveLength(0);
     const approved = {
       ...updated,
       approvedPlanVersion: 2,
@@ -343,85 +352,91 @@ test("prepare synchronizes origin, invalidates old plan and retries with the sam
       status: "running" as const,
       stage: "prepare" as const,
     };
-    f.store.putRecord("plan", `${task.id}:2`, {
-      ...f.plan,
+    setup.store.putRecord("plan", `${task.id}:2`, {
+      ...setup.plan,
       version: 2,
       sourceCommit: updated.sourceCommit,
     });
     expect(
-      await f.handlers.prepare(approved, new AbortController().signal),
+      await setup.handlers.prepare(approved, new AbortController().signal),
     ).toMatchObject({ stage: "implement", output: { path: updated.worktree } });
   } finally {
     await origin.dispose();
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("delivery excludes generated screenshots from source diff but rechecks frozen image hashes", async () => {
-  const f = await fixture(true);
+  const setup = await fixture(true);
 
   try {
-    await f.handlers.verify(f.task, new AbortController().signal);
-    const checks = f.store.getRecord(
+    await setup.handlers.verify(setup.task, new AbortController().signal);
+    const checks = setup.store.getRecord(
       "checks",
-      f.task.id,
+      setup.task.id,
     ) as import("../../src/domain/evidence").CheckResult[];
-    f.store.putRecord("review", f.task.id, {
-      taskId: f.task.id,
+    setup.store.putRecord("review", setup.task.id, {
+      taskId: setup.task.id,
       fingerprint: checks[0].fingerprint,
       planVersion: 1,
       findings: [],
       criteria: [{ id: "AC-1", passed: true, evidence: "UI and E2E passed" }],
       verdict: "pass",
     });
-    const task = { ...f.task, branch: "main" };
+    const task = { ...setup.task, branch: "main" };
     expect(
-      await f.handlers.deliver(task, new AbortController().signal),
+      await setup.handlers.deliver(task, new AbortController().signal),
     ).toMatchObject({ status: "completed" });
     await writeFile(checks[1].evidencePath, "tampered");
     await expect(
-      f.handlers.deliver(task, new AbortController().signal),
+      setup.handlers.deliver(task, new AbortController().signal),
     ).rejects.toThrow("ui_evidence_changed");
   } finally {
-    await f.dispose();
+    await setup.dispose();
   }
 });
 
 test("prepare dispatches conflict resolution with repair model under prepare attempt, without spending repair rounds", async () => {
-  const f = await fixture();
+  const setup = await fixture();
   const origin = await createTempRepo({ "app.js": "source" });
 
   try {
-    await gitText(f.f.root, ["remote", "add", "origin", origin.root]);
-    await gitText(origin.root, ["fetch", f.f.root, "main"]);
+    await gitText(setup.f.root, ["remote", "add", "origin", origin.root]);
+    await gitText(origin.root, ["fetch", setup.f.root, "main"]);
     await gitText(origin.root, ["reset", "--hard", "FETCH_HEAD"]);
-    await writeFile(join(f.f.root, "app.js"), "source feature\n");
-    await gitText(f.f.root, ["commit", "-am", "source feature"]);
-    const sourceCommit = await gitText(f.f.root, ["rev-parse", "HEAD"]);
+    await writeFile(join(setup.f.root, "app.js"), "source feature\n");
+    await gitText(setup.f.root, ["commit", "-am", "source feature"]);
+    const sourceCommit = await gitText(setup.f.root, ["rev-parse", "HEAD"]);
     await writeFile(join(origin.root, "app.js"), "remote\n");
     await gitText(origin.root, ["commit", "-am", "remote"]);
-    f.store.putRecord("repository", f.repo.id, { ...f.repo, remote: "origin" });
-    f.store.putRecord("plan", `${f.task.id}:1`, { ...f.plan, sourceCommit });
-    const task = f.store.updateTask(
-      f.task.id,
-      f.task.revision,
+    setup.store.putRecord("repository", setup.repo.id, {
+      ...setup.repo,
+      remote: "origin",
+    });
+    setup.store.putRecord("plan", `${setup.task.id}:1`, {
+      ...setup.plan,
+      sourceCommit,
+    });
+    const task = setup.store.updateTask(
+      setup.task.id,
+      setup.task.revision,
       { sourceCommit, worktree: null, stage: "prepare" },
       { type: "fixture", data: {} },
     );
     expect(
-      await f.handlers.prepare(task, new AbortController().signal),
+      await setup.handlers.prepare(task, new AbortController().signal),
     ).toMatchObject({ stage: "discover" });
-    expect(f.calls).toHaveLength(1);
-    expect(f.calls[0]).toMatchObject({
+    expect(setup.calls).toHaveLength(1);
+    expect(setup.calls[0]).toMatchObject({
       write: true,
       delegation: { stage: "prepare" },
       model: { model: "medium", effort: "medium" },
     });
-    expect(JSON.parse(f.calls[0].prompt).conflicts).toEqual(["app.js"]);
-    expect(JSON.parse(f.calls[0].prompt)).not.toHaveProperty("plan");
-    expect(f.store.getTask(f.task.id).repairCount).toBe(0);
+    expect(JSON.parse(setup.calls[0].prompt).conflicts).toEqual(["app.js"]);
+    expect(JSON.parse(setup.calls[0].prompt)).not.toHaveProperty("plan");
+    expect(setup.store.getTask(setup.task.id).repairCount).toBe(0);
   } finally {
     await origin.dispose();
-    await f.dispose();
+    await setup.dispose();
   }
 });

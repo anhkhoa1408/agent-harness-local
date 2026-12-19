@@ -23,13 +23,13 @@ const selection = (
 
 function fixture(source = "a".repeat(40)) {
   const store = openStore(":memory:");
-  const t = store.createTask({
+  const currentTask = store.createTask({
     ...taskFixture(),
     sourceCommit: source,
     splitIntoStories: true,
   });
   const task = store.updateTask(
-    t.id,
+    currentTask.id,
     0,
     { stage: "plan", status: "waiting_approval", planVersion: 1 },
     { type: "fixture", data: {} },
@@ -130,12 +130,12 @@ test("started feature locks selection; replan preserves completed story and repa
   }
 });
 test("separate child idempotency, boundary pause and dependency integration by ancestry", async () => {
-  const f = await createTempRepo({ "app.js": "original" });
-  const head = await gitText(f.root, ["rev-parse", "HEAD"]);
+  const repository = await createTempRepo({ "app.js": "original" });
+  const head = await gitText(repository.root, ["rev-parse", "HEAD"]);
   const { store, task } = fixture(head);
 
   try {
-    const repo = await inspectRepository(f.root, "main", null);
+    const repo = await inspectRepository(repository.root, "main", null);
     store.putRecord("repository", task.repositoryId, repo);
     new StoryService(store, {
       readGit: readStoryGit,
@@ -188,11 +188,14 @@ test("separate child idempotency, boundary pause and dependency integration by a
       ),
     ).rejects.toThrow("story_dependency_not_integrated");
     // A real dependency commit present on target opens B, with refreshed source and approval required.
-    const a = new StoryService(store, {
+    const storyRun = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).listStoryRuns(task.id)[0];
-    store.putRecord("story-run", `${task.id}:1:A`, { ...a, commit: head });
+    store.putRecord("story-run", `${task.id}:1:A`, {
+      ...storyRun,
+      commit: head,
+    });
     const next = await new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
@@ -204,7 +207,7 @@ test("separate child idempotency, boundary pause and dependency integration by a
     expect(store.listTasks()).toHaveLength(3);
   } finally {
     store.close();
-    await f.dispose();
+    await repository.dispose();
   }
 });
 test("auto-next queues coordinator, last delivery completes feature", async () => {
@@ -228,12 +231,12 @@ test("auto-next queues coordinator, last delivery completes feature", async () =
       { status: "completed" },
       { type: "done", data: {} },
     );
-    const a = new StoryService(store, {
+    const storyRun = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).listStoryRuns(task.id)[0];
     store.putRecord("story-run", `${task.id}:1:A`, {
-      ...a,
+      ...storyRun,
       childTaskId: child.id,
       state: "running",
     });
@@ -248,19 +251,19 @@ test("auto-next queues coordinator, last delivery completes feature", async () =
       fingerprintWorktree: fingerprintStoryWorktree,
     }).reconcileFeatureStories(task.id, new AbortController().signal);
     expect(store.getTask(task.id).status).toBe("queued");
-    const b = new StoryService(store, {
+    const currentStoryRun = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).listStoryRuns(task.id)[1];
     store.putRecord("story-run", `${task.id}:1:B`, {
-      ...b,
+      ...currentStoryRun,
       state: "completed",
       commit: "c".repeat(40),
     });
-    const t = store.getTask(task.id);
+    const currentTask = store.getTask(task.id);
     store.updateTask(
-      t.id,
-      t.revision,
+      currentTask.id,
+      currentTask.revision,
       { status: "blocked", reason: "story_running" },
       { type: "wait", data: {} },
     );
@@ -312,7 +315,7 @@ test("worker validates selection atomically with plan approval and records story
       payload: { version: 1, selection: { ...selection(), storyIds: ["B"] } },
     });
     const running = runWorker(store, handlers, stop.signal);
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((resolve) => setTimeout(resolve, 80));
     expect(store.getTask(task.id).approvedPlanVersion).toBeNull();
     expect(
       new StoryService(store, {
@@ -327,8 +330,8 @@ test("worker validates selection atomically with plan approval and records story
       expectedRevision: store.getTask(task.id).revision,
       payload: { version: 1, selection: selection() },
     });
-    for (let i = 0; i < 100 && active === null; i++)
-      await new Promise((r) => setTimeout(r, 10));
+    for (let index = 0; index < 100 && active === null; index++)
+      await new Promise((resolve) => setTimeout(resolve, 10));
     stop.abort();
     await running;
     expect(active).toBe("A");
@@ -338,7 +341,7 @@ test("worker validates selection atomically with plan approval and records story
         store.listRecords(
           "attempt",
         ) as import("../../src/application/pipeline-contracts").Attempt[]
-      ).find((a) => a.stage === "implement")?.storyId,
+      ).find((record) => record.stage === "implement")?.storyId,
     ).toBe("A");
   } finally {
     stop.abort();
@@ -346,34 +349,34 @@ test("worker validates selection atomically with plan approval and records story
   }
 });
 test("dependent child refreshes source after real integration and requires a new approved plan", async () => {
-  const f = await createTempRepo({ "app.js": "original" }),
-    head = await gitText(f.root, ["rev-parse", "HEAD"]),
+  const repository = await createTempRepo({ "app.js": "original" }),
+    head = await gitText(repository.root, ["rev-parse", "HEAD"]),
     { store, task } = fixture(head);
 
   try {
     store.putRecord(
       "repository",
       task.repositoryId,
-      await inspectRepository(f.root, "main", null),
+      await inspectRepository(repository.root, "main", null),
     );
     new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).approveStorySelection(task, selection("separate_pr"));
-    await gitText(f.root, ["checkout", "-b", "story-a"]);
+    await gitText(repository.root, ["checkout", "-b", "story-a"]);
     const { writeFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
-    await writeFile(join(f.root, "app.js"), "delivered A");
-    await gitText(f.root, ["add", "app.js"]);
-    await gitText(f.root, ["commit", "-m", "A"]);
-    const commit = await gitText(f.root, ["rev-parse", "HEAD"]);
-    await gitText(f.root, ["checkout", "main"]);
-    const a = new StoryService(store, {
+    await writeFile(join(repository.root, "app.js"), "delivered A");
+    await gitText(repository.root, ["add", "app.js"]);
+    await gitText(repository.root, ["commit", "-m", "A"]);
+    const commit = await gitText(repository.root, ["rev-parse", "HEAD"]);
+    await gitText(repository.root, ["checkout", "main"]);
+    const storyRun = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).listStoryRuns(task.id)[0];
     store.putRecord("story-run", `${task.id}:1:A`, {
-      ...a,
+      ...storyRun,
       state: "completed",
       commit,
     });
@@ -383,28 +386,28 @@ test("dependent child refreshes source after real integration and requires a new
         fingerprintWorktree: fingerprintStoryWorktree,
       }).prepareSeparateStory(task, new AbortController().signal),
     ).rejects.toThrow("story_dependency_not_integrated:A");
-    await gitText(f.root, ["merge", "--squash", "story-a"]);
-    await gitText(f.root, ["commit", "-m", "Squash A"]);
+    await gitText(repository.root, ["merge", "--squash", "story-a"]);
+    await gitText(repository.root, ["commit", "-m", "Squash A"]);
     await expect(
       new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).prepareSeparateStory(task, new AbortController().signal),
     ).rejects.toThrow("story_dependency_not_integrated:A");
-    await gitText(f.root, ["merge", "--no-edit", "story-a"]);
-    const integrated = await gitText(f.root, ["rev-parse", "HEAD"]);
-    const b = await new StoryService(store, {
+    await gitText(repository.root, ["merge", "--no-edit", "story-a"]);
+    const integrated = await gitText(repository.root, ["rev-parse", "HEAD"]);
+    const currentStoryRun = await new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).prepareSeparateStory(task, new AbortController().signal),
-      child = store.getTask(b.childTaskId!);
+      child = store.getTask(currentStoryRun.childTaskId!);
     expect(child.sourceCommit).toBe(integrated);
     expect(child.approvedPlanVersion).toBeNull();
     expect(child.stage).toBe("discover");
     expect(child.requirement).toContain("Implement ONLY story B");
   } finally {
     store.close();
-    await f.dispose();
+    await repository.dispose();
   }
 });
 test("replan migrates completed checkpoints and active baseline without resetting repair budget", () => {
@@ -415,12 +418,12 @@ test("replan migrates completed checkpoints and active baseline without resettin
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).approveStorySelection(task, selection());
-    const a = new StoryService(store, {
+    const storyRun = new StoryService(store, {
       readGit: readStoryGit,
       fingerprintWorktree: fingerprintStoryWorktree,
     }).listStoryRuns(task.id)[0];
     store.putRecord("story-run", `${task.id}:1:A`, {
-      ...a,
+      ...storyRun,
       state: "completed",
       commit: "b".repeat(40),
       checkpointPath: "/checkpoint",
@@ -450,7 +453,8 @@ test("replan migrates completed checkpoints and active baseline without resettin
         fingerprintWorktree: fingerprintStoryWorktree,
       })
         .listStoryRuns(task.id)
-        .find((r) => r.storyId === "A")?.checkpointPath,
+        .find((currentStoryRun) => currentStoryRun.storyId === "A")
+        ?.checkpointPath,
     ).toBe("/checkpoint");
     expect(
       new StoryService(store, {
@@ -484,12 +488,12 @@ test.each(["pause", "cancel"] as const)(
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).approveStorySelection(task, selection("separate_pr"));
-      const a = new StoryService(store, {
+      const storyRun = new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).listStoryRuns(task.id)[0];
       store.putRecord("story-run", `${task.id}:1:A`, {
-        ...a,
+        ...storyRun,
         state: "completed",
         commit: "b".repeat(40),
       });
@@ -504,12 +508,12 @@ test.each(["pause", "cancel"] as const)(
         { stage: "implement" },
         { type: "fixture", data: {} },
       );
-      const b = new StoryService(store, {
+      const currentStoryRun = new StoryService(store, {
         readGit: readStoryGit,
         fingerprintWorktree: fingerprintStoryWorktree,
       }).listStoryRuns(task.id)[1];
       store.putRecord("story-run", `${task.id}:1:B`, {
-        ...b,
+        ...currentStoryRun,
         state: "running",
         childTaskId: child.id,
       });
@@ -534,8 +538,8 @@ test.each(["pause", "cancel"] as const)(
       };
 
       const running = runWorker(store, handlers, stop.signal);
-      for (let i = 0; i < 100 && !began; i++)
-        await new Promise((r) => setTimeout(r, 10));
+      for (let index = 0; index < 100 && !began; index++)
+        await new Promise((resolve) => setTimeout(resolve, 10));
       expect(began).toBe(true);
       store.enqueue({
         id: `${kind}-feature`,
@@ -545,11 +549,11 @@ test.each(["pause", "cancel"] as const)(
         payload: {},
       });
       for (
-        let i = 0;
-        i < 100 && store.getTask(child.id).status === "running";
-        i++
+        let index = 0;
+        index < 100 && store.getTask(child.id).status === "running";
+        index++
       )
-        await new Promise((r) => setTimeout(r, 10));
+        await new Promise((resolve) => setTimeout(resolve, 10));
       stop.abort();
       await running;
       expect(store.getTask(task.id).status).toBe(
@@ -564,7 +568,7 @@ test.each(["pause", "cancel"] as const)(
           fingerprintWorktree: fingerprintStoryWorktree,
         })
           .listStoryRuns(task.id)
-          .find((r) => r.storyId === "A")?.state,
+          .find((eachStoryRun) => eachStoryRun.storyId === "A")?.state,
       ).toBe("completed");
       expect(
         new StoryService(store, {
@@ -572,7 +576,7 @@ test.each(["pause", "cancel"] as const)(
           fingerprintWorktree: fingerprintStoryWorktree,
         })
           .listStoryRuns(task.id)
-          .find((r) => r.storyId === "B")?.state,
+          .find((eachStoryRun) => eachStoryRun.storyId === "B")?.state,
       ).toBe("interrupted");
     } finally {
       stop.abort();

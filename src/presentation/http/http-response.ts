@@ -24,7 +24,9 @@ export function httpErrorResponse(error: unknown): Response {
     return json(
       {
         error: "invalid_input",
-        details: error.issues.map((i) => `${i.path.join(".")}: ${i.message}`),
+        details: error.issues.map(
+          (issue) => `${issue.path.join(".")}: ${issue.message}`,
+        ),
       },
       HttpStatus.BAD_REQUEST,
     );

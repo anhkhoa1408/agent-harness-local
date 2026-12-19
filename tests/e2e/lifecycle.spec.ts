@@ -296,7 +296,7 @@ test("repository registration reports errors and selects the registered reposito
       await page.request.get("/api/repositories")
     ).json();
     const registered = repositories.find(
-      (r: { root: string }) => r.root === repo.root,
+      (repository: { root: string }) => repository.root === repo.root,
     );
     expect(registered).toBeDefined();
     await page

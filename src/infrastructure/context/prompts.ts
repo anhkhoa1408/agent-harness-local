@@ -20,14 +20,14 @@ export function parentReceiptSchema(
 }
 
 export function stageAssignment(input: DelegatedStageInput) {
-  const d = input.delegation!;
+  const currentDelegation = input.delegation!;
 
   return {
-    stage: d.stage,
-    attemptId: d.attemptId,
-    task_name: `${d.stage}_${d.attemptId.replaceAll(/[^a-zA-Z0-9_]/g, "_")}`,
+    stage: currentDelegation.stage,
+    attemptId: currentDelegation.attemptId,
+    task_name: `${currentDelegation.stage}_${currentDelegation.attemptId.replaceAll(/[^a-zA-Z0-9_]/g, "_")}`,
     model: input.model.model,
     reasoning_effort: input.model.effort,
-    message: `You own only stage: ${d.stage}, attemptId=${d.attemptId}. Read the task packet at ${JSON.stringify(d.packetPath)}. It contains your instructions, input and outputSchema. Follow only this task; do not spawn agents or read other task packets. Return ONLY JSON matching outputSchema, including stage and attemptId. Never change harness controls.`,
+    message: `You own only stage: ${currentDelegation.stage}, attemptId=${currentDelegation.attemptId}. Read the task packet at ${JSON.stringify(currentDelegation.packetPath)}. It contains your instructions, input and outputSchema. Follow only this task; do not spawn agents or read other task packets. Return ONLY JSON matching outputSchema, including stage and attemptId. Never change harness controls.`,
   };
 }

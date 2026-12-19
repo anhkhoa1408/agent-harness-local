@@ -17,8 +17,8 @@ export async function startWorker() {
     if (connected) return connected;
     connected =
       process.env.HARNESS_TEST_MODE === "1"
-        ? await import("../../tests/support/e2e-agent").then((m) =>
-            m.createFixtureAgent(),
+        ? await import("../../tests/support/e2e-agent").then((message) =>
+            message.createFixtureAgent(),
           )
         : await connectCodex();
 
@@ -41,7 +41,7 @@ export async function startWorker() {
   try {
     await runWorker(
       store,
-      (s) => createHandlers(s, client, data),
+      (currentStore) => createHandlers(currentStore, client, data),
       abort.signal,
     );
   } finally {

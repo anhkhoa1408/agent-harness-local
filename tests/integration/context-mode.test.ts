@@ -46,10 +46,12 @@ test("AI stage packets receive one portable context guide without eagerly loadin
 
     for (const stage of aiStages) {
       const bundle = await resolveBundle(stage, repo, [], false, root);
-      const guides = bundle.files.filter((f) =>
-        f.id.startsWith("skill:context-mode/"),
+      const guides = bundle.files.filter((file) =>
+        file.id.startsWith("skill:context-mode/"),
       );
-      expect(guides.map((f) => f.id)).toEqual([`skill:${contextSkill}`]);
+      expect(guides.map((currentGuide) => currentGuide.id)).toEqual([
+        `skill:${contextSkill}`,
+      ]);
       const guide = guides[0];
       expect(Buffer.byteLength(guide.content)).toBeLessThanOrEqual(4096);
       expect(guide.sha256).toBe(contentHash(guide.content));
@@ -71,7 +73,7 @@ test("AI stage packets receive one portable context guide without eagerly loadin
     for (const stage of ["prepare", "verify", "deliver"] as const) {
       const bundle = await resolveBundle(stage, repo, [], false, root);
       expect(
-        bundle.files.some((f) => f.id.startsWith("skill:context-mode/")),
+        bundle.files.some((file) => file.id.startsWith("skill:context-mode/")),
       ).toBe(false);
     }
   } finally {

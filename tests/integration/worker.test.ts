@@ -56,9 +56,9 @@ test.each([
         stop.signal,
       );
       for (
-        let i = 0;
-        i < 100 && store.getTask(task.id).status !== "waiting_input";
-        i++
+        let index = 0;
+        index < 100 && store.getTask(task.id).status !== "waiting_input";
+        index++
       )
         await new Promise((resolve) => setTimeout(resolve, 10));
       stop.abort();
@@ -93,8 +93,12 @@ test("SIGKILL and worker restart preserve interrupted attempt without another wr
   );
 
   try {
-    for (let i = 0; i < 100 && store.getTask(task.id).status !== "running"; i++)
-      await new Promise((r) => setTimeout(r, 20));
+    for (
+      let index = 0;
+      index < 100 && store.getTask(task.id).status !== "running";
+      index++
+    )
+      await new Promise((resolve) => setTimeout(resolve, 20));
     expect(store.getTask(task.id).status).toBe("running");
     child.kill("SIGKILL");
     await once(child, "exit");
@@ -113,7 +117,7 @@ test("SIGKILL and worker restart preserve interrupted attempt without another wr
       ) as unknown as import("../../src/application/pipeline-contracts").Handlers,
       stop.signal,
     );
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((resolve) => setTimeout(resolve, 80));
     stop.abort();
     await running;
     expect(calls).toBe(0);
@@ -128,20 +132,20 @@ test("SIGKILL and worker restart preserve interrupted attempt without another wr
 });
 test("two connections share one owner and expired epoch cannot append events or effects", async () => {
   const dir = await mkdtemp(join(tmpdir(), "lease"));
-  const a = openStore(join(dir, "db")),
-    b = openStore(join(dir, "db"));
+  const store = openStore(join(dir, "db")),
+    currentStore = openStore(join(dir, "db"));
 
   try {
-    const lease = claimLease(a.db, "a", 100, 100)!;
-    expect(claimLease(b.db, "b", 101, 100)).toBeNull();
-    const guarded = fencedStore(a, lease, () => 201);
+    const lease = claimLease(store.db, "a", 100, 100)!;
+    expect(claimLease(currentStore.db, "b", 101, 100)).toBeNull();
+    const guarded = fencedStore(store, lease, () => 201);
     expect(() => guarded.putRecord("effect", "x", {})).toThrow("lease_lost");
-    expect(renewLease(a.db, lease, 201, 100)).toBe(false);
-    expect(claimLease(b.db, "b", 201, 100)?.epoch).toBe(2);
-    expect(a.getRecord("effect", "x")).toBeNull();
+    expect(renewLease(store.db, lease, 201, 100)).toBe(false);
+    expect(claimLease(currentStore.db, "b", 201, 100)?.epoch).toBe(2);
+    expect(store.getRecord("effect", "x")).toBeNull();
   } finally {
-    a.close();
-    b.close();
+    store.close();
+    currentStore.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -166,10 +170,10 @@ test("one queued task produces one attempt and shutdown releases lease", async (
     };
 
     const handlers = Object.fromEntries(
-      stages.map((s) => [s, handler]),
+      stages.map((stage) => [stage, handler]),
     ) as unknown as Parameters<typeof runWorker>[1];
     const running = runWorker(store, handlers, stop.signal);
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((resolve) => setTimeout(resolve, 80));
     stop.abort();
     await running;
     expect(calls).toBe(1);
@@ -210,11 +214,11 @@ test("crash recovery excludes every queued writer even if unknown task is cancel
     const running = runWorker(
       store,
       Object.fromEntries(
-        stages.map((s) => [s, handler]),
+        stages.map((stage) => [stage, handler]),
       ) as unknown as import("../../src/application/pipeline-contracts").Handlers,
       stop.signal,
     );
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((resolve) => setTimeout(resolve, 60));
     const interrupted = store.getTask(old.id);
     store.enqueue({
       id: "cancel-old",
@@ -223,7 +227,7 @@ test("crash recovery excludes every queued writer even if unknown task is cancel
       expectedRevision: interrupted.revision,
       payload: {},
     });
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((resolve) => setTimeout(resolve, 60));
     stop.abort();
     await running;
     expect(calls).toBe(0);

@@ -75,14 +75,16 @@ export function createMutationHandler(
         "\n",
       ),
     ].filter(Boolean);
-    const allowed = plan.steps.flatMap((s) => s.files);
+    const allowed = plan.steps.flatMap((step) => step.files);
     const reports = evidenceExclusions(plan);
     if (
       changed.some(
         (path) =>
           !reports.includes(path) &&
           !allowed.some(
-            (p) => path === p || (p.endsWith("/") && path.startsWith(p)),
+            (currentPath) =>
+              path === currentPath ||
+              (currentPath.endsWith("/") && path.startsWith(currentPath)),
           ),
       )
     )

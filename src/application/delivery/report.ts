@@ -11,20 +11,21 @@ export function renderReport(
     `Source: ${plan.sourceCommit}; plan v${plan.version}.`,
     "## Feature checks",
     ...checks.map(
-      (c) =>
-        `- ${c.id}: **${c.status}**, executed=${c.executed ?? "unknown"}; ${c.reason ?? c.evidencePath}`,
+      (check) =>
+        `- ${check.id}: **${check.status}**, executed=${check.executed ?? "unknown"}; ${check.reason ?? check.evidencePath}`,
     ),
     "## Acceptance",
     ...review.criteria.map(
-      (c) => `- ${c.id}: ${c.passed ? "passed" : "failed"} — ${c.evidence}`,
+      (criterion) =>
+        `- ${criterion.id}: ${criterion.passed ? "passed" : "failed"} — ${criterion.evidence}`,
     ),
     "## Review",
     ...review.findings.map(
-      (f) =>
-        `- ${f.severity}/${f.status}: ${f.description} (${f.path}:${f.line})`,
+      (finding) =>
+        `- ${finding.severity}/${finding.status}: ${finding.description} (${finding.path}:${finding.line})`,
     ),
     "## Skipped / limitations",
     "Legacy tests outside the approved feature Test Plan were not run; they are not reported as passed.",
-    ...plan.outOfScope.map((s) => `- ${s}`),
+    ...plan.outOfScope.map((value) => `- ${value}`),
   ].join("\n\n");
 }

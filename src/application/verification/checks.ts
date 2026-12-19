@@ -83,8 +83,8 @@ export async function runChecks(
   }
 
   if ((await io.fingerprint(root, excluded, task.sourceCommit)) !== fingerprint)
-    return results.map((r) => ({
-      ...r,
+    return results.map((result) => ({
+      ...result,
       status: CheckStatus.BLOCKED,
       reason: TaskReason.SOURCE_CHANGED_DURING_TESTS,
     }));

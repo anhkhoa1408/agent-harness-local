@@ -17,7 +17,7 @@ export function createPlanHandler(context: StageHandlerContext): StageHandler {
         previousPlan: task.planVersion ? planOf(task) : null,
         feedback: planService
           .planComments(task.id)
-          .filter((c) => c.version === task.planVersion),
+          .filter((planComment) => planComment.version === task.planVersion),
         analysis: store.analyses.get(task.id),
         profile: store.profiles.get(
           profileKey(task.repositoryId, task.sourceCommit),

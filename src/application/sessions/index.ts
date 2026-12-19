@@ -4,7 +4,7 @@ import type { RuntimePort } from "../runtime";
 export interface SessionCryptoPort {
   token(): string;
   hash(value: string): string;
-  equal(a: string, b: string): boolean;
+  equal(left: string, right: string): boolean;
 }
 export { SessionLimits } from "./constants/session-limits";
 export class SessionService {

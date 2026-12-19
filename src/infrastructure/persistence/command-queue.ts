@@ -55,7 +55,9 @@ export function createCommandQueue(
         db
           .prepare("SELECT body FROM commands WHERE state='running'")
           .all() as Row[]
-      ).map((r) => ControlCommandSchema.parse(JSON.parse(r.body)));
+      ).map((recordBodyRow) =>
+        ControlCommandSchema.parse(JSON.parse(recordBodyRow.body)),
+      );
     },
     finishCommand(id: string, outcome: unknown) {
       db.prepare(

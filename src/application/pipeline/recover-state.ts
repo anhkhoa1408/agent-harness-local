@@ -22,7 +22,7 @@ export function restoreInterruptedTasks(
   // Unknown runtimes survive process death. An explicit reconciliation is required before reuse.
   for (const task of store.tasks
     .list()
-    .filter((t) => t.status === TaskStatus.RUNNING))
+    .filter((currentTask) => currentTask.status === TaskStatus.RUNNING))
     store.atomic(() => {
       const ownership = store.ownership.get(task.id) as {
         bootId: string | null;

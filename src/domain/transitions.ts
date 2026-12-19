@@ -53,7 +53,7 @@ export function nextAfterReview(
 ): Pick<Task, "stage" | "status" | "reason" | "repairCount"> {
   if (
     review.verdict === "needs_input" ||
-    review.findings.some((f) => f.status === "disputed")
+    review.findings.some((finding) => finding.status === "disputed")
   )
     return {
       stage: PipelineStage.REVIEW,

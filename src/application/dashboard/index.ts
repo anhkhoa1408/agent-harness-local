@@ -104,11 +104,18 @@ export class DashboardService {
       runtime: store.runtimes.get(task.id),
       approvals: store.approvals
         .list()
-        .filter((r) => r.taskId === task.id && isPendingApproval(task, r)),
+        .filter(
+          (approvalRecord) =>
+            approvalRecord.taskId === task.id &&
+            isPendingApproval(task, approvalRecord),
+        ),
       artifacts: store.artifacts
         .list()
-        .filter((r) => r.taskId === task.id)
-        .map((r) => ({ id: r.id, type: r.type })),
+        .filter((artifactRecord) => artifactRecord.taskId === task.id)
+        .map((artifactRecord) => ({
+          id: artifactRecord.id,
+          type: artifactRecord.type,
+        })),
       diff,
     };
   }

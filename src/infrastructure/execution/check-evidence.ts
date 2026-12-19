@@ -24,11 +24,11 @@ export async function parseEvidence(
           if (!result.ok) failed++;
         }
       });
-      parser.on("complete", (r) =>
+      parser.on("complete", (currentEvent) =>
         resolve({
           executed,
-          failed: r.ok ? failed : Math.max(1, failed),
-          skipped: Math.max(skipped, r.skip + r.todo),
+          failed: currentEvent.ok ? failed : Math.max(1, failed),
+          skipped: Math.max(skipped, currentEvent.skip + currentEvent.todo),
         }),
       );
       parser.end(text);
@@ -46,17 +46,19 @@ export async function parseEvidence(
   function walk(value: unknown) {
     if (!value || typeof value !== "object") return;
 
-    for (const [key, v] of Object.entries(value)) {
+    for (const [key, currentValue] of Object.entries(value)) {
       if (key === "testcase") {
-        for (const c of Array.isArray(v) ? v : [v]) {
+        for (const item of Array.isArray(currentValue)
+          ? currentValue
+          : [currentValue]) {
           executed++;
 
-          if (c && typeof c === "object") {
-            if ("failure" in c || "error" in c) failed++;
-            if ("skipped" in c) skipped++;
+          if (item && typeof item === "object") {
+            if ("failure" in item || "error" in item) failed++;
+            if ("skipped" in item) skipped++;
           }
         }
-      } else walk(v);
+      } else walk(currentValue);
     }
   }
 

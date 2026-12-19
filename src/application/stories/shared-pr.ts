@@ -26,10 +26,10 @@ export function assertEvidence(
   stories: StoryStatePort,
   task: Task,
 ) {
-  const e = stories.getExecution(task.id);
-  if (!e || e.selection.mode !== StoryMode.SHARED_PR) return;
+  const execution = stories.getExecution(task.id);
+  if (!execution || execution.selection.mode !== StoryMode.SHARED_PR) return;
   const expected = {
-    storyId: e.aggregate ? null : e.activeStoryId,
+    storyId: execution.aggregate ? null : execution.activeStoryId,
     planVersion: task.planVersion,
     baselineCommit: task.sourceCommit,
   };
@@ -45,10 +45,10 @@ export function recordEvidence(
   stories: StoryStatePort,
   task: Task,
 ) {
-  const e = stories.getExecution(task.id);
-  if (e?.selection.mode === StoryMode.SHARED_PR)
+  const execution = stories.getExecution(task.id);
+  if (execution?.selection.mode === StoryMode.SHARED_PR)
     store.storyEvidence.put(task.id, {
-      storyId: e.aggregate ? null : e.activeStoryId,
+      storyId: execution.aggregate ? null : execution.activeStoryId,
       planVersion: task.planVersion,
       baselineCommit: task.sourceCommit,
     });
@@ -66,10 +66,10 @@ export function completeSharedStory(
     checkpointArtifactId?: string;
   },
 ) {
-  const e = stories.getExecution(task.id)!;
+  const execution = stories.getExecution(task.id)!;
   const run = stories
     .listStoryRuns(task.id)
-    .find((r) => r.storyId === e.activeStoryId)!;
+    .find((storyRun) => storyRun.storyId === execution.activeStoryId)!;
 
   return store.atomic(() => {
     store.storyRuns.put(storyKey(run), {
@@ -81,16 +81,18 @@ export function completeSharedStory(
     const plan = validation.plan(
       store.plans.get(planKey(task.id, task.planVersion)),
     );
-    const next = selectedStories(plan, e.selection).find(
-      (s) =>
+    const next = selectedStories(plan, execution.selection).find(
+      (story) =>
         !stories
           .listStoryRuns(task.id)
           .some(
-            (r) => r.storyId === s.id && r.state === StoryRunState.COMPLETED,
+            (storyRun) =>
+              storyRun.storyId === story.id &&
+              storyRun.state === StoryRunState.COMPLETED,
           ),
     );
     store.storyExecutions.put(task.id, {
-      ...e,
+      ...execution,
       activeStoryId: next?.id ?? null,
       baselineCommit: checkpoint.commit,
       aggregate: !next,
@@ -105,10 +107,10 @@ export function completeSharedStory(
     });
     const result = {
       stage: next ? PipelineStage.PREPARE : PipelineStage.VERIFY,
-      status: e.selection.continueAutomatically
+      status: execution.selection.continueAutomatically
         ? TaskStatus.QUEUED
         : TaskStatus.PAUSED,
-      reason: e.selection.continueAutomatically
+      reason: execution.selection.continueAutomatically
         ? null
         : TaskReason.STORY_CHECKPOINT,
       output: checkpoint,
@@ -140,12 +142,13 @@ export async function assertSharedHead(
   task: Task,
   delivery = false,
 ) {
-  const e = stories.getExecution(task.id);
-  if (e?.selection.mode !== StoryMode.SHARED_PR || !task.worktree) return;
+  const execution = stories.getExecution(task.id);
+  if (execution?.selection.mode !== StoryMode.SHARED_PR || !task.worktree)
+    return;
   const head = await repository.head(task.worktree);
-  if (head === e.baselineCommit) return;
+  if (head === execution.baselineCommit) return;
 
-  if (delivery && e.aggregate) {
+  if (delivery && execution.aggregate) {
     const plan = stories.getExecutionPlan(task);
     const fingerprint = await repository.fingerprintWorktree(
       task.worktree,
@@ -157,7 +160,7 @@ export async function assertSharedHead(
       return;
     if (
       effect?.state === EffectState.INTENT &&
-      effect.parent === e.baselineCommit &&
+      effect.parent === execution.baselineCommit &&
       (await repository.headParent(task.worktree)) === effect.parent &&
       (await repository.headMessage(task.worktree)) ===
         `feat: ${task.title}\n\nHarness-Task: ${task.id}`

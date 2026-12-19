@@ -190,8 +190,8 @@ export function createFixtureAgent(): AgentClient {
                 ? 1
                 : 2;
           if (
-            context.plan.steps.some((s: Plan["steps"][number]) =>
-              s.files.includes("second.cjs"),
+            context.plan.steps.some((step: Plan["steps"][number]) =>
+              step.files.includes("second.cjs"),
             )
           )
             await writeFile(
@@ -201,8 +201,8 @@ export function createFixtureAgent(): AgentClient {
 
           if (
             context.plan.steps.some(
-              (s: Plan["steps"][number]) =>
-                s.files.includes("app.cjs") || s.files.includes("app.py"),
+              (step: Plan["steps"][number]) =>
+                step.files.includes("app.cjs") || step.files.includes("app.py"),
             )
           ) {
             await writeFile(
@@ -228,8 +228,8 @@ export function createFixtureAgent(): AgentClient {
             fingerprint: context.fingerprint,
             findings: [],
             criteria: context.plan.criteria.map(
-              (c: Plan["criteria"][number]) => ({
-                id: c.id,
+              (criterion: Plan["criteria"][number]) => ({
+                id: criterion.id,
                 passed: true,
                 evidence: "feature checks passed with real runner",
               }),

@@ -121,8 +121,8 @@ test("local bootstrap, CSRF, hostile origins, stale commands and artifact traver
     const summary = await (await handle(request("tasks"))).json();
     expect(
       summary[0].pipeline.find(
-        (n: import("../../src/domain/pipeline-progress").StageNode) =>
-          n.stage === "discover",
+        (stageNode: import("../../src/domain/pipeline-progress").StageNode) =>
+          stageNode.stage === "discover",
       ).state,
     ).toBe("done");
     const detail = await (await handle(request(`tasks/${task.id}`))).json();

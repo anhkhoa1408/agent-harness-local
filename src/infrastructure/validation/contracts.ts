@@ -27,10 +27,9 @@ export const ModelChoiceSchema = z.object({
   effort: z.string().min(1),
 });
 export const ModelMapSchema = z.object(
-  Object.fromEntries(aiStages.map((s) => [s, ModelChoiceSchema])) as Record<
-    AiStage,
-    typeof ModelChoiceSchema
-  >,
+  Object.fromEntries(
+    aiStages.map((aiStage) => [aiStage, ModelChoiceSchema]),
+  ) as Record<AiStage, typeof ModelChoiceSchema>,
 );
 export const ExecutionModeSchema = z.enum(ExecutionMode.ALL);
 export const NewTaskSchema = z.object({

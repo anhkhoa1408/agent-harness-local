@@ -56,22 +56,24 @@ export function TaskRequests({
         <Card>
           <CardContent className="space-y-4">
             <h2>Làm rõ yêu cầu</h2>
-            {analysis?.questions?.map((q) => (
-              <div key={q.id}>
+            {analysis?.questions?.map((currentQuestion) => (
+              <div key={currentQuestion.id}>
                 <p>
-                  <strong>{q.question}</strong>
+                  <strong>{currentQuestion.question}</strong>
                 </p>
                 <p className="text-muted-foreground">
-                  Đề xuất: {q.recommendation}
+                  Đề xuất: {currentQuestion.recommendation}
                 </p>
               </div>
             ))}
             <form
               className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
+              onSubmit={(currentEvent) => {
+                currentEvent.preventDefault();
                 void command("answer", {
-                  answer: new FormData(e.currentTarget).get("answer"),
+                  answer: new FormData(currentEvent.currentTarget).get(
+                    "answer",
+                  ),
                 });
               }}
             >
@@ -85,26 +87,28 @@ export function TaskRequests({
           </CardContent>
         </Card>
       )}
-      {approvals.map((a) => (
+      {approvals.map((approval) => (
         <Card
-          key={a.id}
-          id={`approval-${a.id}`}
+          key={approval.id}
+          id={`approval-${approval.id}`}
           tabIndex={-1}
           className="scroll-mt-5 focus:outline-2 focus:outline-primary"
         >
           <CardContent className="space-y-4">
             <h2>Agent cần quyền thực thi</h2>
-            <pre>{JSON.stringify(a.params, null, 2)}</pre>
+            <pre>{JSON.stringify(approval.params, null, 2)}</pre>
             <Button
               disabled={busy}
-              onClick={() => command("grant", { id: a.id, decision: "accept" })}
+              onClick={() =>
+                command("grant", { id: approval.id, decision: "accept" })
+              }
             >
               Cho phép
             </Button>{" "}
             <Button
               disabled={busy}
               onClick={() =>
-                command("grant", { id: a.id, decision: "decline" })
+                command("grant", { id: approval.id, decision: "decline" })
               }
             >
               Từ chối

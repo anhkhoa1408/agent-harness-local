@@ -12,12 +12,12 @@ export function createDeliverHandler(
   const { store, planOf, storyService } = context;
 
   return async (task, signal) => {
-    const e = storyService.getExecution(task.id);
+    const execution = storyService.getExecution(task.id);
 
-    if (e?.selection.mode === StoryMode.SHARED_PR) {
+    if (execution?.selection.mode === StoryMode.SHARED_PR) {
       storyService.assertEvidence(task);
 
-      if (!e.aggregate) {
+      if (!execution.aggregate) {
         const checkpoint = await createStoryCheckpoint(
           store,
           context.deliveryIO,
@@ -37,13 +37,14 @@ export function createDeliverHandler(
       store,
       context.deliveryIO,
       context.validation,
-      e?.selection.mode === StoryMode.SHARED_PR
+      execution?.selection.mode === StoryMode.SHARED_PR
         ? {
             plan: planOf(task),
             reportAppendix: `\n\n## Story checkpoints\n${storyService
               .listStoryRuns(task.id)
               .map(
-                (r) => `- ${r.storyId}: ${r.state}; commit ${r.commit ?? "—"}`,
+                (storyRun) =>
+                  `- ${storyRun.storyId}: ${storyRun.state}; commit ${storyRun.commit ?? "—"}`,
               )
               .join("\n")}`,
           }
